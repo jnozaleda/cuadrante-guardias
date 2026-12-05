@@ -65,8 +65,29 @@ td.f{background:var(--fest)}
 tr.empty td{color:var(--red);font-weight:600;border-bottom:0;padding-top:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin:10px 0 14px}
 .legend i{display:inline-block;width:16px;height:16px;border-radius:3px;vertical-align:-3px;margin-right:6px}
-.warn{margin:10px 0 0;padding:10px 14px;border-left:3px solid var(--red);background:var(--fest);font-size:15px}
+.warn{margin:12px 0 0;padding:10px 14px;border:2px solid var(--red);border-radius:8px;background:var(--fest);font-size:15px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.warn.soft{border-color:#c98a00;background:light-dark(#fff6dc,#2a2210)}
 .warn:empty{display:none}
+.status{margin-top:20px;border-radius:10px;background:var(--bg);color:var(--ink);padding:16px 18px;border:3px solid var(--red)}
+.status.ok{border-color:#ffffff;background:#ffffff1f;color:#fff;padding:12px 16px}
+.status.soft{border-color:#e0a100}
+.status h3{margin:0;font-size:20px;font-weight:800;line-height:1.25;display:flex;align-items:center;gap:10px}
+.status h3 svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.status.bad h3{color:var(--red)}
+.status p{margin:4px 0 0;font-size:15px}
+.status ul{list-style:none;margin:10px 0 0;padding:0}
+.status li{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.status li span{flex:1 1 20em}
+.status li .k{font-weight:700;font-size:12px;padding:2px 7px;border-radius:3px;flex:none}
+.status li .k.h{background:var(--red);color:#fff}
+.status li .k.s{background:light-dark(#ffe9a8,#4a3a0a);color:light-dark(#6b4a00,#ffd56a)}
+.status details summary{cursor:pointer;color:var(--g);font-weight:600;padding:8px 0;font-size:15px}
+.grid thead th.nocov{background:var(--red)}
+.grid thead th.nocov .dh,.grid thead th.nocov .dh b{color:#fff}
+tr.warnrow .nm{color:var(--red)}
+tr.warnrow .nm::after{content:" !";font-weight:800}
+.cal .day.bad{box-shadow:inset 0 0 0 3px var(--red)}
+.figs div.alert b{color:#fff;background:var(--red);display:inline-block;padding:0 8px;border-radius:4px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .cal>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:84px;padding:6px 8px;font-size:14px}
 .cal .wd{min-height:0;font-weight:600;color:var(--mut);font-size:13px}
@@ -74,7 +95,7 @@ tr.empty td{color:var(--red);font-weight:600;border-bottom:0;padding-top:4px}
 .cal .num{font-weight:800}
 .cal .f .num{color:var(--red)}
 .chip{display:block;margin-top:4px;padding:2px 6px;border-radius:3px;background:var(--g);color:#fff;font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s}
-.chip.no{background:var(--off);color:var(--red)}
+.chip.no{background:var(--red);color:#fff;font-weight:700}
 .cal.hl .chip:not(.on){opacity:.25}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);background:var(--panel)}
 textarea{width:100%;min-height:200px;border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
@@ -161,6 +182,7 @@ body.share>*:not(#sv):not(dialog):not(script){display:none}
    <button class="btn" id="otra" type="button"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5"/></svg>Otra propuesta</button>
    <button class="btn ghost" id="undo" type="button"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Deshacer</button>
   </div>
+  <div id="status" role="status" aria-live="polite"></div>
   <div class="figs" id="figs"></div>
  </div>
 </header>
@@ -266,7 +288,7 @@ function parseDays(n,t,y,m){
  return d;
 }
 
-let st=null,sol=null,seed=7,hist=[],fresh=false,focusI=null,editing=null,dlgCtx=null,shareCtx=null;
+let st=null,sol=null,seed=7,hist=[],fresh=false,focusI=null,editing=null,lastHard=0,armed=null,dlgCtx=null,shareCtx=null;
 const PEN='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';
 try{st=JSON.parse(localStorage.getItem('guardias-v2')||localStorage.getItem('guardias-v1'))}catch(e){}
 if(!st||!Array.isArray(st.docs)){fresh=true;st={y:2026,m:11,per:1,gap:4,fx:[],fr:[],docs:[]};
@@ -383,8 +405,8 @@ function render(){
  const S=stats(),G=st.gap,N=S.N,B=sol.B,hasH=Object.keys(st.hist).some(k=>k<ymKey(st.y,st.m));
  const mg=Math.min(...S.per.map(p=>p.mg));
  $('#resumen').textContent=MES[st.m][0].toUpperCase()+MES[st.m].slice(1)+' '+st.y+': '+days.length*st.per+' guardias entre '+N+' personas';
- $('#figs').innerHTML=[[range(S.per.map(p=>p.n)),'guardias por persona'],[range(S.per.map(p=>p.f)),'festivos por persona ('+days.filter(x=>x.fest).length+' en el mes)'],[isFinite(mg)?mg+' días':'–','separación más corta'],[S.empty.length,S.empty.length===1?'guardia sin cubrir':'guardias sin cubrir']]
-  .map(([b,s])=>'<div><b>'+esc(b)+'</b><span>'+esc(s)+'</span></div>').join('');
+ $('#figs').innerHTML=[[range(S.per.map(p=>p.n)),'guardias por persona'],[range(S.per.map(p=>p.f)),'festivos por persona ('+days.filter(x=>x.fest).length+' en el mes)'],[isFinite(mg)?mg+' días':'–','separación más corta'],[S.empty.length,S.empty.length===1?'guardia sin cubrir':'guardias sin cubrir',S.empty.length>0]]
+  .map(([b,s,al])=>'<div'+(al?' class="alert"':'')+'><b>'+esc(b)+'</b><span>'+esc(s)+'</span></div>').join('');
  const head='<thead><tr><th class="who">Persona</th>'+days.map((x,d)=>'<th class="'+(x.fest?'f':'')+'"><button type="button" class="dh" data-h="'+d+'"'+(x.we?' disabled':'')+' title="'+(x.we?'Fin de semana':'Marcar o quitar festivo')+'">'+WD[x.wd]+'<b>'+x.d+'</b></button></th>').join('')+'<th class="n">Total</th><th class="n">Fest.</th><th class="n">Sep.</th>'+(hasH?'<th class="n acc" title="Guardias / festivos sumando los meses guardados y este">Acumulado</th>':'')+'</tr></thead>';
  const body=st.docs.map((dc,i)=>{
   const off=new Set(dc.off),want=new Set(dc.want),g=new Set(S.per[i].l),p=S.per[i],a=B.acc[dc.n]||{g:0,f:0},df=B.def[dc.n];
@@ -399,11 +421,22 @@ function render(){
  drawCal($('#cal'),ctxMain(),focusI);
  if(focusI!==null&&st.docs[focusI]){const l=S.per[focusI].l.map(d=>days[d].d);$('#calhint').innerHTML='Mostrando las guardias de <b>'+esc(st.docs[focusI].n)+'</b>: '+(l.length?'días '+l.join(', '):'ninguna este mes')+'.<button type="button" class="lnk" id="clearf">Ver todas</button>'}
  else $('#calhint').textContent='Toca un nombre del cuadrante para ver solo sus guardias, o un día para ver el detalle.';
- const w=[];
- S.empty.forEach(d=>w.push('El día '+days[d].d+' no tiene a nadie disponible.'));
- S.per.forEach((p,i)=>{for(let k=1;k<p.l.length;k++){if(linked(p.l[k-1],p.l[k]))continue;const g=p.l[k]-p.l[k-1];if(g<G)w.push(st.docs[i].n+': guardias los días '+days[p.l[k-1]].d+' y '+days[p.l[k]].d+(g===1?', seguidas (las ha pedido).':', solo '+g+' días entre ellas.'))}});
- S.per.forEach((p,i)=>{if(!fair(p.n,sol.tg[i]))w.push(st.docs[i].n+' hace '+p.n+' guardias; le tocarían '+justo(sol.tg[i])+'. Suele deberse a muchos días marcados como «no puede» o a la regla de parejas.')});
- $('#warn').innerHTML=w.length?'<b>Revisa:</b> '+w.map(esc).join(' '):'';
+ const I=issues(S),hard=I.filter(x=>x.h),soft=I.filter(x=>!x.h);
+ const OK='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>',KO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/></svg>';
+ const li=x=>'<li><b class="k '+(x.h?'h">No se cumple':'s">Aviso')+'</b><span>'+esc(x.t)+'</span>'+(x.d!==undefined?'<button type="button" class="lnk" data-od="'+x.d+'">Ver día '+days[x.d].d+'</button>':x.p!==undefined?'<button type="button" class="lnk" data-op="'+x.p+'">Ver a '+esc(short(st.docs[x.p].n))+'</button>':'')+'</li>';
+ const lst=a=>'<ul>'+a.slice(0,5).map(li).join('')+'</ul>'+(a.length>5?'<details><summary>Ver '+(a.length-5)+' más</summary><ul>'+a.slice(5).map(li).join('')+'</ul></details>':'');
+ lastHard=hard.length;armed=null;
+ const stEl=$('#status');
+ if(!N){stEl.className='status soft';stEl.innerHTML='<h3>'+KO+'Añade personas para repartir las guardias</h3>'}
+ else if(hard.length){stEl.className='status bad';stEl.innerHTML='<h3>'+KO+'Cuadrante no viable: '+hard.length+(hard.length===1?' problema':' problemas')+'</h3><p>Con estas restricciones no se cumplen todas las reglas. Corrige lo que sale abajo (por ejemplo, quita algún «no puede» o alguna guardia pedida) antes de publicarlo.</p>'+lst(hard.concat(soft))}
+ else if(soft.length){stEl.className='status soft';stEl.innerHTML='<h3>'+OK+'Cuadrante viable, con '+soft.length+(soft.length===1?' aviso':' avisos')+'</h3><p>Cumple todas las reglas, pero el reparto no queda igual para todos.</p>'+lst(soft)}
+ else{stEl.className='status ok';stEl.innerHTML='<h3>'+OK+'Cuadrante viable: cumple todas las reglas</h3><p>Todos los días cubiertos, con saliente, separación mínima'+(st.rule.on?', regla del servicio':'')+' y reparto igual.</p>'}
+ const wEl=$('#warn');wEl.className='warn'+(hard.length?'':' soft');
+ wEl.innerHTML=hard.length?'<b>No viable: '+hard.length+(hard.length===1?' problema.':' problemas.')+'</b><button type="button" class="lnk" data-top="1">Ver qué falla</button>':soft.length?'<b>Viable, con '+soft.length+(soft.length===1?' aviso.':' avisos.')+'</b><button type="button" class="lnk" data-top="1">Ver avisos</button>':'';
+ const badP=new Set(hard.filter(x=>x.p!==undefined).map(x=>x.p)),badD=new Set(hard.filter(x=>x.d!==undefined).map(x=>x.d));
+ document.querySelectorAll('#grid tr[data-i]').forEach(tr=>tr.classList.toggle('warnrow',badP.has(+tr.dataset.i)));
+ S.empty.forEach(d=>{const th=document.querySelector('#grid [data-h="'+d+'"]');if(th)th.closest('th').classList.add('nocov')});
+ badD.forEach(d=>{const c=document.querySelector('#cal [data-day="'+d+'"]');if(c)c.classList.add('bad')});
  if(document.activeElement!==$('#txt'))$('#txt').value=toText();
  $('#mes').value=st.y+'-'+pad(st.m+1);$('#per').value=st.per;$('#gap').value=st.gap;$('#undo').disabled=!hist.length;
  $('#ron').checked=st.rule.on;$('#ra').value=st.rule.a;$('#rb').value=st.rule.b;$('#rfree').checked=st.rule.free;
@@ -414,6 +447,22 @@ function render(){
  $('#savem').textContent=st.hist[ymKey(st.y,st.m)]?'Volver a guardar este mes':'Guardar este mes';
 }
 
+function issues(S){
+ const G=st.gap,out=[],D=days.length,nm=i=>st.docs[i].n,dn=d=>WDL[days[d].wd]+' '+days[d].d;
+ [...new Set(S.empty)].forEach(d=>{const no=st.docs.filter(dc=>dc.off.includes(days[d].iso)).length,miss=S.empty.filter(x=>x===d).length;
+  out.push({h:1,d,t:'El '+dn(d)+' queda sin guardia'+(miss>1?' ('+miss+' huecos)':'')+'. '+(no===st.docs.length?'Todas las personas están marcadas como «no puede».':no+' de '+st.docs.length+' personas no pueden y el resto está de saliente, ya tiene guardia cerca o lo impide la regla del servicio.')})});
+ S.per.forEach((p,i)=>{for(let k=1;k<p.l.length;k++){const a=p.l[k-1],b=p.l[k];if(linked(a,b))continue;const g=b-a;
+  if(g===1)out.push({h:1,p:i,t:nm(i)+' tiene guardia el '+dn(a)+' y el '+dn(b)+', seguidas: se queda sin saliente. Lo provocan sus guardias pedidas.'});
+  else if(g<G)out.push({h:1,p:i,t:nm(i)+' tiene solo '+g+' días entre las guardias del '+dn(a)+' y del '+dn(b)+' (el mínimo es '+G+').'})}});
+ if(st.rule.on){const span=ruleSpan();sol.pairTo.forEach((t,d)=>{if(t<0)return;
+  sol.A[d].forEach(i=>{if(i>=0&&!sol.A[t].includes(i))out.push({h:1,d,t:'Regla del servicio: '+nm(i)+' hace el '+dn(d)+' pero no el '+dn(t)+'.'})});
+  sol.A[t].forEach(i=>{if(i<0)return;for(let x=t+1;x<=Math.min(D-1,t+span);x++)if(sol.A[x].includes(i))out.push({h:1,p:i,t:nm(i)+' tiene guardia el '+dn(x)+' y le tocaba fin de semana libre después del '+dn(t)+'.'})})})}
+ S.per.forEach((p,i)=>{if(!fair(p.n,sol.tg[i]))out.push({h:0,p:i,t:nm(i)+' hace '+p.n+' guardias y le tocarían '+justo(sol.tg[i])+'. Suele deberse a muchos «no puede» o a guardias pedidas.'});
+  else if(!fair(p.f,sol.ft[i]))out.push({h:0,p:i,t:nm(i)+' hace '+p.f+' festivos y le tocarían '+justo(sol.ft[i])+'.'})});
+ return out;
+}
+document.addEventListener('click',ev=>{const od=ev.target.closest('[data-od]'),op=ev.target.closest('[data-op]'),tp=ev.target.closest('[data-top]');
+ if(od)openDay(ctxMain(),+od.dataset.od);else if(op){focusI=null;setFocus(+op.dataset.op,true)}else if(tp)$('#status').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})});
 function toText(){
  const day=s=>+s.slice(8),pre=ymKey(st.y,st.m);
  const rg=a=>{const v=a.filter(s=>s.startsWith(pre)).map(day).sort((x,y)=>x-y),o=[];for(let k=0;k<v.length;){let j=k;while(j+1<v.length&&v[j+1]===v[j]+1)j++;o.push(j>k?v[k]+'-'+v[j]:''+v[k]);k=j+1}return o};
@@ -472,11 +521,11 @@ $('#load').addEventListener('click',()=>{
 });
 $('#file').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)return;f.text().then(t=>{$('#txt').value=t;$('#load').click()});ev.target.value=''});
 const copy=t=>{const m=$('#msg'),fb=$('#fallback');
- const done=()=>{m.textContent='Copiado. Pégalo en Excel o en un correo.';fb.hidden=true};
+ const done=()=>{m.style.color='';m.textContent='Copiado. Pégalo en Excel o en un correo.';fb.hidden=true};
  const fail=()=>{fb.hidden=false;fb.value=t;fb.select();m.textContent='Selecciónalo y cópialo desde aquí.'};
  try{navigator.clipboard.writeText(t).then(done,fail)}catch(e){fail()}};
-$('#cpd').addEventListener('click',()=>copy('Fecha\tDía\tFestivo\tGuardia\n'+days.map((x,d)=>pad(x.d)+'/'+pad(st.m+1)+'/'+st.y+'\t'+WDL[x.wd]+'\t'+(x.fest?'sí':'no')+'\t'+sol.A[d].map(i=>i<0?'SIN CUBRIR':st.docs[i].n).join(' / ')).join('\n')));
-$('#cpp').addEventListener('click',()=>{const S=stats();copy('Persona\tGuardias\tFestivos\tDías\n'+st.docs.map((dc,i)=>dc.n+'\t'+S.per[i].n+'\t'+S.per[i].f+'\t'+S.per[i].l.map(d=>days[d].d).join(', ')).join('\n'))});
+$('#cpd').addEventListener('click',()=>guard('cpd')&&copy('Fecha\tDía\tFestivo\tGuardia\n'+days.map((x,d)=>pad(x.d)+'/'+pad(st.m+1)+'/'+st.y+'\t'+WDL[x.wd]+'\t'+(x.fest?'sí':'no')+'\t'+sol.A[d].map(i=>i<0?'SIN CUBRIR':st.docs[i].n).join(' / ')).join('\n')));
+$('#cpp').addEventListener('click',()=>{if(!guard('cpp'))return;const S=stats();copy('Persona\tGuardias\tFestivos\tDías\n'+st.docs.map((dc,i)=>dc.n+'\t'+S.per[i].n+'\t'+S.per[i].f+'\t'+S.per[i].l.map(d=>days[d].d).join(', ')).join('\n'))});
 
 const ctxMain=()=>({y:st.y,m:st.m,days,A:sol.A,names:st.docs.map(d=>d.n),pairTo:sol.pairTo,docs:st.docs});
 function drawCal(el,c,fi){
@@ -517,7 +566,8 @@ dayEv($('#cal'),ctxMain);dayEv($('#scal'),()=>shareCtx);
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
 const BASE=/^https?:$/.test(location.protocol)&&!/claude/.test(location.host)?location.href.split('#')[0]:'https://jnozaleda.github.io/cuadrante-guardias/';
-$('#share').addEventListener('click',()=>{
+const guard=id=>{if(!lastHard||armed===id){armed=null;return true}armed=id;$('#msg').textContent='Ojo: este cuadrante no es viable ('+lastHard+(lastHard===1?' problema':' problemas')+'). Pulsa otra vez si quieres '+(id==='share'?'compartirlo':'copiarlo')+' igualmente.';$('#msg').style.color='var(--red)';return false};
+$('#share').addEventListener('click',()=>{if(!guard('share'))return;$('#msg').style.color='';
  const o={v:1,y:st.y,m:st.m,n:st.docs.map(d=>d.n),a:sol.A,f:days.map(x=>x.fest?1:0).join(''),p:sol.pairTo.map((t,d)=>t>=0?[d,t]:null).filter(Boolean)};
  const url=BASE+'#ver='+b64e(JSON.stringify(o)),u=$('#shareurl'),m=$('#msg'),t='Guardias de '+MES[st.m]+' '+st.y;
  u.hidden=false;u.value=url;
