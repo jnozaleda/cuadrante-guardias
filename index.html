@@ -83,6 +83,16 @@ textarea{width:100%;min-height:200px;border:1px solid var(--line);border-radius:
 ol{padding-left:1.2em;margin:8px 0}
 ol li{margin-bottom:8px}
 #msg{font-size:14px;color:var(--g);font-weight:600}
+.cell.pr{text-decoration:underline;text-underline-offset:3px}
+.chk{display:block;margin:10px 0;line-height:2.9}
+.chk input[type=checkbox]{width:22px;height:22px;accent-color:var(--g);margin:0 10px 0 0;vertical-align:middle}
+.chk select{vertical-align:middle;margin:0 4px}
+.two select{height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 8px}
+.hist{list-style:none;padding:0;margin:12px 0 0}
+.hist li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+.grid td.acc{white-space:nowrap;padding:0 8px;font-weight:600}
+.grid td.acc small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.two+.two{background:var(--bg)}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.cal>div{min-height:64px;padding:4px}.chip{font-size:12px;padding:1px 3px}}
 @media(prefers-reduced-motion:reduce){.chip{transition:none}}
 </style>
@@ -112,6 +122,7 @@ ol li{margin-bottom:8px}
    <span><i style="background:var(--gs)"></i>Saliente, libra</span>
    <span><i style="background:var(--off)"></i>No puede</span>
    <span><i style="background:var(--fest);border:1px solid var(--red)"></i>Sábado, domingo o festivo</span>
+   <span><u>G</u> Guardia en pareja (regla del servicio)</span>
   </div>
   <p class="small">Toca una casilla para cambiarla: libre, no puede, pide guardia ese día. Toca el número de un día laborable para marcarlo como festivo. Los datos de ejemplo son inventados.</p>
   <div class="scroll"><table class="grid" id="grid"></table></div>
@@ -136,6 +147,21 @@ ol li{margin-bottom:8px}
 
 <section class="band two">
  <div>
+  <h2>Reglas del servicio</h2>
+  <label class="chk"><input type="checkbox" id="ron">Si hace guardia el <select id="ra" aria-label="Día de la primera guardia"></select> también hace la del <select id="rb" aria-label="Día de la segunda guardia"></select> siguiente</label>
+  <label class="chk"><input type="checkbox" id="rfree">Después de la segunda guardia no tiene más hasta el lunes (fin de semana largo)</label>
+  <p class="small">Con sábado y miércoles: el jueves es saliente y viernes, sábado y domingo quedan libres. Las dos guardias van siempre juntas y entre ellas no se aplica el mínimo de días.</p>
+ </div>
+ <div>
+  <h2>Historial y compensación</h2>
+  <p class="small">Guarda cada mes cuando esté cerrado. El mes siguiente da más guardias y festivos a quien hizo menos, sea cual sea el motivo. También sigue las parejas que cruzan de un mes a otro y el saliente del último día.</p>
+  <div class="row"><button class="btn" id="savem" type="button"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg>Guardar este mes</button><span id="hmsg" class="small"></span></div>
+  <ul class="hist" id="hist"></ul>
+ </div>
+</section>
+
+<section class="band two">
+ <div>
   <h2>Cargar la lista</h2>
   <p class="small">Una persona por línea: nombre, dos puntos y los días que no puede del mes elegido. Para pedir guardia un día, ponlo con +. Sirve pegar desde Excel o subir un archivo .csv o .txt.</p>
   <textarea id="txt" spellcheck="false"></textarea>
@@ -148,11 +174,12 @@ ol li{margin-bottom:8px}
   <h2>Cómo decide</h2>
   <ol>
    <li><b>Reglas que nunca rompe.</b> Nadie hace guardia un día que no puede, ni dos días seguidos: el día después es saliente y libra.</li>
-   <li><b>Separación mínima.</b> Entre dos guardias de la misma persona deja al menos los días que elijas. Si las restricciones no lo permiten, lo avisa en rojo.</li>
-   <li><b>Reparto igual.</b> Busca que todos hagan el mismo número de guardias y de festivos (sábados, domingos y festivos marcados), con una de diferencia como mucho.</li>
+   <li><b>Reglas del servicio.</b> Si está activada, la pareja de guardias (por ejemplo sábado y miércoles) va siempre a la misma persona, con el fin de semana libre después.</li>
+   <li><b>Separación mínima.</b> Entre dos guardias de la misma persona deja al menos los días que elijas. Si no es posible, lo avisa en rojo.</li>
+   <li><b>Reparto justo en el tiempo.</b> Iguala guardias y festivos (sábados, domingos y festivos marcados) contando los meses guardados: quien hizo menos antes, hace más ahora.</li>
    <li><b>Lo más separadas posible.</b> Con lo anterior cumplido, aleja las guardias de cada persona todo lo que puede.</li>
   </ol>
-  <p class="small">Prueba decenas de miles de combinaciones en tu navegador y se queda con la mejor. Al cambiar una casilla intenta mover lo mínimo. «Otra propuesta» busca un reparto distinto igual de justo. Nada sale de este dispositivo.</p>
+  <p class="small">Prueba decenas de miles de combinaciones en tu navegador y se queda con la mejor. «Otra propuesta» busca un reparto distinto igual de justo. Nada sale de este dispositivo.</p>
  </div>
 </section>
 
@@ -160,15 +187,20 @@ ol li{margin-bottom:8px}
 {
 const $=q=>document.querySelector(q);
 const WD=['L','M','X','J','V','S','D'];
+const WDL=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const NAT=['01-01','01-06','05-01','08-15','10-12','11-01','12-06','12-08','12-25'];
 const pad=n=>String(n).padStart(2,'0');
 const iso=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
+const ymKey=(y,m)=>y+'-'+pad(m+1);
+const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number),x=new Date(y,m-1,d+n);return iso(x.getFullYear(),x.getMonth(),x.getDate())};
+const wdOf=s=>{const[y,m,d]=s.split('-').map(Number);return(new Date(y,m-1,d).getDay()+6)%7};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short=n=>{const p=n.trim().split(/\s+/);return p.length>1?p[0]+' '+p[1][0]+'.':p[0]||'?'};
 
 const SAMPLE=[['Ana Ruiz','1-5'],['Carlos Martín','15-17'],['Elena Soto','8 9'],['Javier Gil','23 24'],['Marta Vidal','12-14'],['Pablo Herrero','1-3'],['Sara Molina','27'],['David Cano','18-22'],['Irene Lozano','30 31'],['Raúl Ortega','5-7'],['Beatriz Navas','10'],['Tomás Calvo','+20'],['Nuria Peña','2 3 25'],['Óscar Fuentes','']];
-const sample=()=>{const s={y:2027,m:0,per:1,gap:4,fx:[],fr:[],docs:[]};SAMPLE.forEach(([n,t])=>s.docs.push(parseDays(n,t,2027,0)));return s};
+const DEC_OFF={'Elena Soto':'14-31','Carlos Martín':'1-7'};
+const DEF_RULE={on:true,a:5,b:2,free:true};
 function parseDays(n,t,y,m){
  const dim=new Date(y,m+1,0).getDate(),d={n,off:[],want:[]};
  for(const tok of t.split(/[\s,;]+/)){
@@ -178,106 +210,168 @@ function parseDays(n,t,y,m){
  return d;
 }
 
-let st,sol=null,seed=7,hist=[];
-try{st=JSON.parse(localStorage.getItem('guardias-v1'))}catch(e){}
-if(!st||!Array.isArray(st.docs))st=sample();
-const save=()=>{try{localStorage.setItem('guardias-v1',JSON.stringify(st))}catch(e){}};
+let st=null,sol=null,seed=7,hist=[],fresh=false;
+try{st=JSON.parse(localStorage.getItem('guardias-v2')||localStorage.getItem('guardias-v1'))}catch(e){}
+if(!st||!Array.isArray(st.docs)){fresh=true;st={y:2026,m:11,per:1,gap:4,fx:[],fr:[],docs:[]};
+ SAMPLE.forEach(([n,t])=>{const d=parseDays(n,t,2027,0);if(DEC_OFF[n])d.off.push(...parseDays(n,DEC_OFF[n],2026,11).off);st.docs.push(d)})}
+st.rule=st.rule||{...DEF_RULE};st.hist=st.hist||{};
+const save=()=>{try{localStorage.setItem('guardias-v2',JSON.stringify(st))}catch(e){}};
 const snap=()=>{hist.push(JSON.stringify(st));if(hist.length>60)hist.shift()};
+const isFest=i=>wdOf(i)>4||((NAT.includes(i.slice(5))||st.fx.includes(i))&&!st.fr.includes(i));
 
 let days=[];
 function build(){
  const dim=new Date(st.y,st.m+1,0).getDate();
- days=[];for(let d=1;d<=dim;d++){const i=iso(st.y,st.m,d),wd=(new Date(st.y,st.m,d).getDay()+6)%7,we=wd>4;
-  const hol=(NAT.includes(i.slice(5))||st.fx.includes(i))&&!st.fr.includes(i);days.push({d,iso:i,wd,we,fest:we||hol})}
+ days=[];for(let d=1;d<=dim;d++){const i=iso(st.y,st.m,d),wd=wdOf(i);days.push({d,iso:i,wd,we:wd>4,fest:isFest(i)})}
+}
+const ruleOff=()=>((st.rule.b-st.rule.a+7)%7)||7;
+const ruleSpan=()=>st.rule.on&&st.rule.free?Math.max(0,6-st.rule.b):0;
+
+function balance(){
+ const cur=ymKey(st.y,st.m),def={},acc={};
+ for(const k of Object.keys(st.hist).sort()){
+  if(k>=cur)continue;const h=st.hist[k],P=h.people.length;if(!P)continue;
+  const c={};h.people.forEach(n=>c[n]={g:0,f:0});
+  h.g.forEach(([i,n,f])=>{c[n]=c[n]||{g:0,f:0};c[n].g++;c[n].f+=f});
+  const mg=h.g.length/P,mf=h.g.reduce((s,x)=>s+x[2],0)/P;
+  for(const n of h.people){def[n]=def[n]||{g:0,f:0};def[n].g+=mg-c[n].g;def[n].f+=mf-c[n].f}
+  for(const n in c){acc[n]=acc[n]||{g:0,f:0};acc[n].g+=c[n].g;acc[n].f+=c[n].f}
+ }
+ return{def,acc};
+}
+function targets(total,defs){
+ const N=defs.length;let t=defs.map(x=>Math.max(0,total/N+x));
+ for(let k=0;k<8;k++){const adj=(total-t.reduce((a,b)=>a+b,0))/N;if(Math.abs(adj)<1e-6)break;t=t.map(v=>Math.max(0,v+adj))}
+ return t;
+}
+function carry(){
+ const m=st.m?st.m-1:11,y=st.m?st.y:st.y-1,h=st.hist[ymKey(y,m)],out={off:[],want:[]};if(!h)return out;
+ const idx=n=>st.docs.findIndex(d=>d.n===n),dIdx=s=>days.findIndex(x=>x.iso===s),last=iso(y,m,new Date(y,m+1,0).getDate());
+ const g=new Set(h.g.map(([i,n])=>i+'|'+n)),off=ruleOff(),span=ruleSpan();
+ for(const[i,n]of h.g){const p=idx(n);if(p<0)continue;
+  if(i===last)out.off.push([p,0]);
+  if(st.rule.on&&wdOf(i)===st.rule.a){const w=addDays(i,off),d=dIdx(w);
+   if(d>=0)out.want.push([p,d]);
+   else if(g.has(w+'|'+n))for(let k=1;k<=span;k++){const x=dIdx(addDays(w,k));if(x>=0)out.off.push([p,x])}}
+ }
+ return out;
 }
 
 function solve(prev){
- const P=st.per,G=st.gap,docs=st.docs,N=docs.length,D=days.length;
+ const P=st.per,G=st.gap,docs=st.docs,N=docs.length,D=days.length,R=st.rule;
  let s=seed;const r=()=>(s=s*16807%2147483647)/2147483647;
- const A=days.map(()=>Array(P).fill(-1)),L=days.map(()=>Array(P).fill(false));
+ const A=days.map(()=>Array(P).fill(-1)),pairTo=Array(D).fill(-1),isTo=Array(D).fill(false),fa=Array(D).fill(0);
+ const B=balance();
+ if(!N)return{A,tg:[],ft:[],pairTo,B};
  const av=docs.map(dc=>{const o=new Set(dc.off);return days.map(x=>!o.has(x.iso))});
- docs.forEach((dc,i)=>dc.want.forEach(w=>{const d=days.findIndex(x=>x.iso===w);if(d<0)return;const k=A[d].indexOf(-1);if(k>=0){A[d][k]=i;L[d][k]=true}}));
- const fd=days.filter(x=>x.fest).length,tgt=N?D*P/N:0,ftg=N?fd*P/N:0,ideal=N/P;
- if(!N)return{A,L,tgt,ftg};
- const ok=(i,d)=>av[i][d]&&!A[d].includes(i)&&!(d>0&&A[d-1].includes(i))&&!(d<D-1&&A[d+1].includes(i));
- if(prev&&prev.A.length===D&&prev.A[0].length===P)
-  for(let d=0;d<D;d++)for(let k=0;k<P;k++){const i=prev.A[d][k];if(!L[d][k]&&i>=0&&i<N&&ok(i,d))A[d][k]=i}
+ const C=carry();C.off.forEach(([i,d])=>av[i][d]=false);
+ const off=ruleOff(),span=ruleSpan();
+ if(R.on)for(let d=0;d<D;d++)if(days[d].wd===R.a&&d+off<D){pairTo[d]=d+off;isTo[d+off]=true;fa[d+off]=span}
+ C.want.forEach(([i,d])=>fa[d]=span);
+ const units=[],uOf=days.map(()=>[]);
+ for(let d=0;d<D;d++){if(isTo[d])continue;const ds=pairTo[d]>=0?[d,pairTo[d]]:[d];
+  for(let k=0;k<P;k++){ds.forEach(x=>uOf[x].push(units.length));units.push({ds,k,lk:false,v:-1})}}
+ const set=(u,i)=>{u.v=i;for(const d of u.ds)A[d][u.k]=i};
+ const ok=(i,d)=>{if(!av[i][d]||A[d].includes(i)||(d>0&&A[d-1].includes(i))||(d<D-1&&A[d+1].includes(i)))return false;
+  for(let t=Math.max(0,d-6);t<d;t++)if(fa[t]&&d-t<=fa[t]&&A[t].includes(i))return false;
+  for(let x=d+1;x<=Math.min(D-1,d+fa[d]);x++)if(A[x].includes(i))return false;return true};
+ const okU=(i,u)=>u.ds.every(d=>ok(i,d));
+ const want=[];docs.forEach((dc,i)=>dc.want.forEach(w=>{const d=days.findIndex(x=>x.iso===w);if(d>=0)want.push([i,d])}));
+ C.want.forEach(x=>want.push(x));
+ for(const[i,d]of want){const u=uOf[d].map(j=>units[j]).find(u=>u.v<0);if(u&&!u.ds.some(x=>A[x].includes(i))){set(u,i);u.lk=true}}
+ const fdN=days.filter(x=>x.fest).length;
+ const tg=targets(D*P,docs.map(d=>B.def[d.n]?B.def[d.n].g:0)),ft=targets(fdN*P,docs.map(d=>B.def[d.n]?B.def[d.n].f:0)),ideal=N/P;
+ if(prev&&prev.A.length===D&&prev.A[0].length===P)for(const u of units)if(!u.lk){const i=prev.A[u.ds[0]][u.k];
+  if(i>=0&&i<N&&u.ds.every(d=>prev.A[d][u.k]===i)&&okU(i,u))set(u,i)}
+ const fOf=u=>u.ds.filter(d=>days[d].fest).length,avc=d=>av.filter(v=>v[d]).length;
  const cnt=Array(N).fill(0),fc=Array(N).fill(0),pos=docs.map(()=>[]);
- A.forEach((a,d)=>a.forEach(i=>{if(i>=0){cnt[i]++;if(days[d].fest)fc[i]++;pos[i].push(d)}}));
- const order=days.map((x,d)=>d).sort((a,b)=>(days[a].fest?0:1)-(days[b].fest?0:1)||av.filter(v=>v[a]).length-av.filter(v=>v[b]).length);
- for(const d of order)for(let k=0;k<P;k++){
-  if(A[d][k]>=0)continue;let bi=-1,bs=Infinity;
-  for(let i=0;i<N;i++){if(!ok(i,d))continue;let md=Infinity;for(const p of pos[i])md=Math.min(md,Math.abs(p-d));
-   const sc=4*(cnt[i]-tgt)+(days[d].fest?8*(fc[i]-ftg):0)+(md<G?50:Math.max(0,ideal-md)*.5)+r()*.3;if(sc<bs){bs=sc;bi=i}}
-  if(bi>=0){A[d][k]=bi;cnt[bi]++;if(days[d].fest)fc[bi]++;pos[bi].push(d)}
- }
+ for(const u of units)if(u.v>=0){cnt[u.v]+=u.ds.length;fc[u.v]+=fOf(u);pos[u.v].push(...u.ds)}
+ const order=units.filter(u=>u.v<0).sort((a,b)=>(b.ds.length-a.ds.length)||(fOf(b)-fOf(a))||(avc(a.ds[0])-avc(b.ds[0])));
+ for(const u of order){let bi=-1,bs=Infinity;const f=fOf(u),n=u.ds.length;
+  for(let i=0;i<N;i++){if(!okU(i,u))continue;let md=Infinity;for(const p of pos[i])for(const d of u.ds)md=Math.min(md,Math.abs(p-d));
+   const sc=4*(cnt[i]+n-tg[i])+(f?8*(fc[i]+f-ft[i]):0)+(md<G?50:Math.max(0,ideal-md)*.5)+r()*.3;if(sc<bs){bs=sc;bi=i}}
+  if(bi>=0){set(u,bi);cnt[bi]+=n;fc[bi]+=f;pos[bi].push(...u.ds)}}
  const cost=()=>{let c=0;const ds=docs.map(()=>[]);
   for(let d=0;d<D;d++)for(const i of A[d]){if(i<0)c+=5000;else ds[i].push(d)}
-  for(const l of ds){const n=l.length;let f=0;for(const d of l)if(days[d].fest)f++;c+=10*(n-tgt)**2+25*(f-ftg)**2;
-   for(let k=1;k<n;k++){const g=l[k]-l[k-1];if(g<G)c+=400*(G-g);if(g<ideal)c+=1.5*(ideal-g)**2}}
+  ds.forEach((l,i)=>{const n=l.length;let f=0;for(const d of l)if(days[d].fest)f++;c+=10*(n-tg[i])**2+25*(f-ft[i])**2;
+   for(let k=1;k<n;k++){if(pairTo[l[k-1]]===l[k])continue;const g=l[k]-l[k-1];if(g<G)c+=400*(G-g);if(g<ideal)c+=1.5*(ideal-g)**2}});
   return c};
- const free=[];for(let d=0;d<D;d++)for(let k=0;k<P;k++)if(!L[d][k])free.push([d,k]);
+ const fr=units.filter(u=>!u.lk);
  let cur=cost(),best=cur,bA=A.map(a=>a.slice());const IT=40000,T0=prev?2:8;
- for(let it=0;it<IT&&free.length;it++){
-  const T=T0*Math.pow(.004,it/IT),[d,k]=free[r()*free.length|0],x=A[d][k];let e=-1,t=-1,y;
-  if(r()<.5){y=r()*N|0;if(y===x)continue;A[d][k]=-1;if(!ok(y,d)){A[d][k]=x;continue}A[d][k]=y}
-  else{[e,t]=free[r()*free.length|0];y=A[e][t];if(e===d||x===y)continue;A[d][k]=-1;A[e][t]=-1;
-   if(y>=0&&!ok(y,d)){A[d][k]=x;A[e][t]=y;continue}A[d][k]=y;
-   if(x>=0&&!ok(x,e)){A[d][k]=x;A[e][t]=y;continue}A[e][t]=x}
+ for(let it=0;it<IT&&fr.length;it++){
+  const T=T0*Math.pow(.004,it/IT),u=fr[r()*fr.length|0],x=u.v;let v=null,y;
+  if(r()<.5){y=r()*N|0;if(y===x)continue;set(u,-1);if(!okU(y,u)){set(u,x);continue}set(u,y)}
+  else{v=fr[r()*fr.length|0];y=v.v;if(v===u||x===y)continue;set(u,-1);set(v,-1);
+   if(y>=0&&!okU(y,u)){set(u,x);set(v,y);continue}set(u,y);
+   if(x>=0&&!okU(x,v)){set(u,x);set(v,y);continue}set(v,x)}
   const c=cost();
   if(c<=cur||r()<Math.exp((cur-c)/T)){cur=c;if(c<best){best=c;bA=A.map(a=>a.slice())}}
-  else{A[d][k]=x;if(e>=0)A[e][t]=y}
+  else{set(u,x);if(v)set(v,y)}
  }
- return{A:bA,L,tgt,ftg};
+ return{A:bA,tg,ft,pairTo,B};
 }
 
+const linked=(a,b)=>sol.pairTo[a]===b||sol.pairTo[b]===a;
 function stats(){
- const N=st.docs.length,ds=st.docs.map(()=>[]),empty=[];
+ const ds=st.docs.map(()=>[]),empty=[];
  sol.A.forEach((a,d)=>a.forEach(i=>{if(i<0)empty.push(d);else ds[i].push(d)}));
- const per=ds.map(l=>{let mg=Infinity;for(let k=1;k<l.length;k++)mg=Math.min(mg,l[k]-l[k-1]);return{l,n:l.length,f:l.filter(d=>days[d].fest).length,mg}});
- return{per,empty,N};
+ const per=ds.map(l=>{let mg=Infinity;for(let k=1;k<l.length;k++)if(!linked(l[k-1],l[k]))mg=Math.min(mg,l[k]-l[k-1]);return{l,n:l.length,f:l.filter(d=>days[d].fest).length,mg}});
+ return{per,empty,N:st.docs.length};
 }
 const range=a=>{if(!a.length)return'0';const lo=Math.min(...a),hi=Math.max(...a);return lo===hi?''+lo:lo+'–'+hi};
-const fair=(v,t)=>v>=Math.floor(t+1e-9)&&v<=Math.ceil(t-1e-9);
+const fair=(v,t)=>v>=Math.floor(t+1e-6)&&v<=Math.ceil(t-1e-6);
+const justo=t=>Math.floor(t+1e-6)===Math.ceil(t-1e-6)?''+Math.round(t):Math.floor(t)+' o '+Math.ceil(t);
 
 function render(){
- const S=stats(),G=st.gap,N=S.N;
+ const S=stats(),G=st.gap,N=S.N,B=sol.B,hasH=Object.keys(st.hist).some(k=>k<ymKey(st.y,st.m));
  const mg=Math.min(...S.per.map(p=>p.mg));
  $('#resumen').textContent=MES[st.m][0].toUpperCase()+MES[st.m].slice(1)+' '+st.y+': '+days.length*st.per+' guardias entre '+N+' personas';
  $('#figs').innerHTML=[[range(S.per.map(p=>p.n)),'guardias por persona'],[range(S.per.map(p=>p.f)),'festivos por persona ('+days.filter(x=>x.fest).length+' en el mes)'],[isFinite(mg)?mg+' días':'–','separación más corta'],[S.empty.length,S.empty.length===1?'guardia sin cubrir':'guardias sin cubrir']]
   .map(([b,s])=>'<div><b>'+esc(b)+'</b><span>'+esc(s)+'</span></div>').join('');
- const head='<thead><tr><th class="who">Persona</th>'+days.map((x,d)=>'<th class="'+(x.fest?'f':'')+'"><button type="button" class="dh" data-h="'+d+'"'+(x.we?' disabled':'')+' title="'+(x.we?'Fin de semana':'Marcar o quitar festivo')+'">'+WD[x.wd]+'<b>'+x.d+'</b></button></th>').join('')+'<th class="n">Total</th><th class="n">Fest.</th><th class="n">Sep.</th></tr></thead>';
+ const head='<thead><tr><th class="who">Persona</th>'+days.map((x,d)=>'<th class="'+(x.fest?'f':'')+'"><button type="button" class="dh" data-h="'+d+'"'+(x.we?' disabled':'')+' title="'+(x.we?'Fin de semana':'Marcar o quitar festivo')+'">'+WD[x.wd]+'<b>'+x.d+'</b></button></th>').join('')+'<th class="n">Total</th><th class="n">Fest.</th><th class="n">Sep.</th>'+(hasH?'<th class="n acc" title="Guardias / festivos sumando los meses guardados y este">Acumulado</th>':'')+'</tr></thead>';
  const body=st.docs.map((dc,i)=>{
-  const off=new Set(dc.off),want=new Set(dc.want),g=new Set(S.per[i].l),p=S.per[i];
+  const off=new Set(dc.off),want=new Set(dc.want),g=new Set(S.per[i].l),p=S.per[i],a=B.acc[dc.n]||{g:0,f:0},df=B.def[dc.n];
   return '<tr data-i="'+i+'"><td class="who"><button type="button" class="del" data-del="'+i+'" aria-label="Quitar a '+esc(dc.n)+'">×</button><input data-n="'+i+'" value="'+esc(dc.n)+'" aria-label="Nombre"></td>'+days.map((x,d)=>{
-   let c='',t='';if(g.has(d)){c=want.has(x.iso)?'w':'g';t='G';if(g.has(d-1)||[...g].some(o=>o!==d&&Math.abs(o-d)<G))c+=' bad'}
+   let c='',t='';if(g.has(d)){c=want.has(x.iso)?'w':'g';t='G';if(g.has(d-1)||[...g].some(o=>o!==d&&Math.abs(o-d)<G&&!linked(o,d)))c+=' bad';if(sol.pairTo[d]>=0||sol.pairTo.includes(d))c+=' pr'}
    else if(off.has(x.iso)){c='o';t='×'}else if(g.has(d-1)){c='s';t='S'}
    return '<td'+(x.fest?' class="f"':'')+'><button type="button" class="cell '+c+'" data-c="'+i+','+d+'" aria-label="'+esc(dc.n)+', día '+x.d+'">'+t+'</button></td>'}).join('')+
-   '<td class="n'+(fair(p.n,sol.tgt)?'':' hi')+'">'+p.n+'</td><td class="n'+(fair(p.f,sol.ftg)?'':' hi')+'">'+p.f+'</td><td class="n'+(p.mg<G?' hi':'')+'">'+(isFinite(p.mg)?p.mg:'–')+'</td></tr>'}).join('');
- const foot=S.empty.length?'<tr class="empty"><td class="who">Sin cubrir</td>'+days.map((x,d)=>'<td>'+(S.empty.includes(d)?'!':'')+'</td>').join('')+'<td></td><td></td><td></td></tr>':'';
+   '<td class="n'+(fair(p.n,sol.tg[i])?'':' hi')+'" title="Le tocan '+justo(sol.tg[i])+'">'+p.n+'</td><td class="n'+(fair(p.f,sol.ft[i])?'':' hi')+'" title="Le tocan '+justo(sol.ft[i])+'">'+p.f+'</td><td class="n'+(p.mg<G?' hi':'')+'">'+(isFinite(p.mg)?p.mg:'–')+'</td>'+
+   (hasH?'<td class="n acc">'+(a.g+p.n)+' / '+(a.f+p.f)+(df&&Math.abs(df.g)>=.5?'<small>'+(df.g>0?'compensa +'+Math.round(df.g):'hizo +'+Math.round(-df.g))+'</small>':'')+'</td>':'')+'</tr>'}).join('');
+ const foot=S.empty.length?'<tr class="empty"><td class="who">Sin cubrir</td>'+days.map((x,d)=>'<td>'+(S.empty.includes(d)?'!':'')+'</td>').join('')+'<td></td><td></td><td></td>'+(hasH?'<td></td>':'')+'</tr>':'';
  $('#grid').innerHTML=head+'<tbody>'+body+foot+'</tbody>';
  const lead=days[0].wd;
  $('#cal').innerHTML=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(w=>'<div class="wd">'+w+'</div>').join('')+'<div></div>'.repeat(lead)+days.map((x,d)=>
   '<div class="'+(x.fest?'f':'')+'"><span class="num">'+x.d+'</span>'+sol.A[d].map(i=>i<0?'<span class="chip no">Sin cubrir</span>':'<span class="chip" data-i="'+i+'">'+esc(short(st.docs[i].n))+'</span>').join('')+'</div>').join('');
  const w=[];
  S.empty.forEach(d=>w.push('El día '+days[d].d+' no tiene a nadie disponible.'));
- S.per.forEach((p,i)=>{for(let k=1;k<p.l.length;k++){const g=p.l[k]-p.l[k-1];if(g<G)w.push(st.docs[i].n+': guardias los días '+days[p.l[k-1]].d+' y '+days[p.l[k]].d+(g===1?', seguidas (las ha pedido).':', solo '+g+' días entre ellas.'))}});
- S.per.forEach((p,i)=>{if(!fair(p.n,sol.tgt))w.push(st.docs[i].n+' hace '+p.n+' guardias; lo justo serían '+Math.floor(sol.tgt)+(Math.ceil(sol.tgt)>Math.floor(sol.tgt)?' o '+Math.ceil(sol.tgt):'')+'. Suele deberse a muchos días marcados como «no puede».')});
+ S.per.forEach((p,i)=>{for(let k=1;k<p.l.length;k++){if(linked(p.l[k-1],p.l[k]))continue;const g=p.l[k]-p.l[k-1];if(g<G)w.push(st.docs[i].n+': guardias los días '+days[p.l[k-1]].d+' y '+days[p.l[k]].d+(g===1?', seguidas (las ha pedido).':', solo '+g+' días entre ellas.'))}});
+ S.per.forEach((p,i)=>{if(!fair(p.n,sol.tg[i]))w.push(st.docs[i].n+' hace '+p.n+' guardias; le tocarían '+justo(sol.tg[i])+'. Suele deberse a muchos días marcados como «no puede» o a la regla de parejas.')});
  $('#warn').innerHTML=w.length?'<b>Revisa:</b> '+w.map(esc).join(' '):'';
  if(document.activeElement!==$('#txt'))$('#txt').value=toText();
  $('#mes').value=st.y+'-'+pad(st.m+1);$('#per').value=st.per;$('#gap').value=st.gap;$('#undo').disabled=!hist.length;
+ $('#ron').checked=st.rule.on;$('#ra').value=st.rule.a;$('#rb').value=st.rule.b;$('#rfree').checked=st.rule.free;
+ $('#ra').disabled=$('#rb').disabled=$('#rfree').disabled=!st.rule.on;
+ const ks=Object.keys(st.hist).sort().reverse();
+ $('#hist').innerHTML=ks.length?ks.map(k=>{const[y,m]=k.split('-').map(Number),h=st.hist[k];return'<li><span><b>'+MES[m-1]+' '+y+'</b> · '+h.g.length+' guardias, '+h.people.length+' personas</span><button type="button" class="del" data-k="'+esc(k)+'" aria-label="Quitar '+MES[m-1]+' '+y+' del historial">×</button></li>'}).join(''):'<li class="small">Aún no hay meses guardados.</li>';
+ $('#savem').textContent=st.hist[ymKey(st.y,st.m)]?'Volver a guardar este mes':'Guardar este mes';
 }
 
 function toText(){
- const day=s=>+s.slice(8),pre=st.y+'-'+pad(st.m+1);
+ const day=s=>+s.slice(8),pre=ymKey(st.y,st.m);
  const rg=a=>{const v=a.filter(s=>s.startsWith(pre)).map(day).sort((x,y)=>x-y),o=[];for(let k=0;k<v.length;){let j=k;while(j+1<v.length&&v[j+1]===v[j]+1)j++;o.push(j>k?v[k]+'-'+v[j]:''+v[k]);k=j+1}return o};
  return st.docs.map(dc=>dc.n+': '+rg(dc.off).concat(rg(dc.want).map(x=>'+'+x)).join(', ')).join('\n');
+}
+function saveMonth(){
+ const h={people:st.docs.map(d=>d.n),g:[]};
+ sol.A.forEach((a,d)=>a.forEach(i=>{if(i>=0)h.g.push([days[d].iso,st.docs[i].n,days[d].fest?1:0])}));
+ st.hist[ymKey(st.y,st.m)]=h;
 }
 
 function run(warm){sol=solve(warm?sol:null);save();render()}
 function change(fn,warm=true){snap();fn();build();run(warm)}
 
 $('#gap').innerHTML=[2,3,4,5,6,7,8,10,12].map(n=>'<option value="'+n+'">'+n+' días</option>').join('');
+$('#ra').innerHTML=$('#rb').innerHTML=WDL.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('');
 $('#grid').addEventListener('click',ev=>{
  const c=ev.target.closest('[data-c]'),h=ev.target.closest('[data-h]'),dl=ev.target.closest('[data-del]');
  if(c){const[i,d]=c.dataset.c.split(',').map(Number),dc=st.docs[i],x=days[d].iso;
@@ -295,6 +389,10 @@ $('#grid').addEventListener('focusin',ev=>{const tr=ev.target.closest('tr[data-i
 $('#mes').addEventListener('change',ev=>{const[y,m]=ev.target.value.split('-').map(Number);if(y&&m)change(()=>{st.y=y;st.m=m-1;sol=null},false)});
 $('#per').addEventListener('change',ev=>change(()=>{st.per=+ev.target.value;sol=null},false));
 $('#gap').addEventListener('change',ev=>change(()=>st.gap=+ev.target.value));
+const setRule=()=>change(()=>{st.rule={on:$('#ron').checked,a:+$('#ra').value,b:+$('#rb').value,free:$('#rfree').checked}},false);
+['#ron','#ra','#rb','#rfree'].forEach(q=>$(q).addEventListener('change',setRule));
+$('#savem').addEventListener('click',()=>{snap();saveMonth();save();render();$('#hmsg').textContent='Guardado '+MES[st.m]+' '+st.y+'. Pasa al mes siguiente para planificarlo.'});
+$('#hist').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(b)change(()=>{delete st.hist[b.dataset.k]},true)});
 $('#otra').addEventListener('click',()=>{seed=1+Math.floor(Math.random()*2e9);run(false)});
 $('#undo').addEventListener('click',()=>{if(!hist.length)return;st=JSON.parse(hist.pop());build();run(true)});
 $('#add').addEventListener('click',()=>change(()=>st.docs.push({n:'Persona '+(st.docs.length+1),off:[],want:[]})));
@@ -302,18 +400,20 @@ $('#load').addEventListener('click',()=>{
  const docs=$('#txt').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
   let k=l.search(/[:;\t]/);if(k<0)k=l.indexOf(',');const n=(k<0?l:l.slice(0,k)).replace(/^"|"$/g,'').trim(),t=k<0?'':l.slice(k+1).replace(/"/g,'');
   return parseDays(n,t,st.y,st.m)}).filter(d=>d.n&&!/^nombre$/i.test(d.n));
- if(!docs.length){$('#msg').textContent='';return}
- change(()=>{st.docs=docs;sol=null},false);$('#txt').value=toText();
+ if(!docs.length)return;
+ change(()=>{const pre=ymKey(st.y,st.m);st.docs=docs.map(d=>{const o=st.docs.find(x=>x.n===d.n);if(o){d.off.push(...o.off.filter(s=>!s.startsWith(pre)));d.want.push(...o.want.filter(s=>!s.startsWith(pre)))}return d});sol=null},false);$('#txt').value=toText();
 });
 $('#file').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)return;f.text().then(t=>{$('#txt').value=t;$('#load').click()});ev.target.value=''});
 const copy=t=>{const m=$('#msg'),fb=$('#fallback');
  const done=()=>{m.textContent='Copiado. Pégalo en Excel o en un correo.';fb.hidden=true};
  const fail=()=>{fb.hidden=false;fb.value=t;fb.select();m.textContent='Selecciónalo y cópialo desde aquí.'};
  try{navigator.clipboard.writeText(t).then(done,fail)}catch(e){fail()}};
-$('#cpd').addEventListener('click',()=>copy('Fecha\tDía\tFestivo\tGuardia\n'+days.map((x,d)=>pad(x.d)+'/'+pad(st.m+1)+'/'+st.y+'\t'+['lunes','martes','miércoles','jueves','viernes','sábado','domingo'][x.wd]+'\t'+(x.fest?'sí':'no')+'\t'+sol.A[d].map(i=>i<0?'SIN CUBRIR':st.docs[i].n).join(' / ')).join('\n')));
+$('#cpd').addEventListener('click',()=>copy('Fecha\tDía\tFestivo\tGuardia\n'+days.map((x,d)=>pad(x.d)+'/'+pad(st.m+1)+'/'+st.y+'\t'+WDL[x.wd]+'\t'+(x.fest?'sí':'no')+'\t'+sol.A[d].map(i=>i<0?'SIN CUBRIR':st.docs[i].n).join(' / ')).join('\n')));
 $('#cpp').addEventListener('click',()=>{const S=stats();copy('Persona\tGuardias\tFestivos\tDías\n'+st.docs.map((dc,i)=>dc.n+'\t'+S.per[i].n+'\t'+S.per[i].f+'\t'+S.per[i].l.map(d=>days[d].d).join(', ')).join('\n'))});
 
-build();run(false);
+build();
+if(fresh){sol=solve(null);saveMonth();st.y=2027;st.m=0;build()}
+run(false);
 }
 </script>
 </body>
