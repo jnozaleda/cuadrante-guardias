@@ -93,11 +93,57 @@ ol li{margin-bottom:8px}
 .grid td.acc{white-space:nowrap;padding:0 8px;font-weight:600}
 .grid td.acc small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
 .two+.two{background:var(--bg)}
+.day{cursor:pointer}
+.day:hover{box-shadow:inset 0 0 0 2px var(--g)}
+.day:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+.nm{border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:6px 4px;cursor:pointer;text-align:left;border-radius:4px;max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.nm:hover{background:var(--panel);color:var(--g)}
+tr.sel td.who{background:var(--gs)}
+tr.sel .nm{color:var(--g);font-weight:800}
+.ed{border:0;background:none;color:var(--mut);cursor:pointer;width:32px;height:32px;border-radius:4px;vertical-align:middle}
+.ed svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.ed:hover{color:var(--g);background:var(--panel)}
+.calhint .lnk{margin-left:8px}
+dialog{border:0;border-radius:10px;padding:0;width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 10px 40px #0005}
+dialog::backdrop{background:#0a1f1d99}
+.dlg-in{padding:22px 22px 18px;position:relative}
+.dlg-in h3{font-size:22px;font-weight:800;margin:0 44px 6px 0;line-height:1.2}
+.dlg-in h4{font-size:14px;margin:16px 0 2px;color:var(--mut);font-weight:600}
+.dlg-in ul{list-style:none;padding:0;margin:0}
+.dlg-in li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.dlg-in li small{flex-basis:100%;color:var(--mut);font-size:13px}
+.dlg-in li.bad{color:var(--red);font-weight:600}
+.dlg-in .none{color:var(--mut);font-size:14px;margin:4px 0}
+.x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;color:var(--mut);font-size:26px;cursor:pointer;border-radius:6px}
+.x:hover{background:var(--panel)}
+.tag{display:inline-block;background:var(--fest);color:var(--red);font-weight:600;font-size:13px;padding:2px 8px;border-radius:3px}
+.lnk{border:0;background:none;color:var(--g);font:inherit;font-weight:600;cursor:pointer;padding:4px 0;margin-left:auto;font-size:14px}
+.lnk:hover{text-decoration:underline}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+#shareurl{width:100%;margin-top:10px;height:40px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:var(--panel);color:var(--ink);font-size:14px}
+body.share>*:not(#sv):not(dialog):not(script){display:none}
+.plist{border-collapse:collapse;width:100%;font-size:15px}
+.plist th,.plist td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.plist th{font-size:13px;color:var(--mut);font-weight:600}
+.plist tr.on td{background:var(--gs);font-weight:600}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.cal>div{min-height:64px;padding:4px}.chip{font-size:12px;padding:1px 3px}}
 @media(prefers-reduced-motion:reduce){.chip{transition:none}}
 </style>
 </head>
 <body>
+<section id="sv" hidden>
+ <header class="band"><div class="wrap">
+  <h1 id="svt">Guardias</h1>
+  <p class="lede" id="svl"></p>
+  <div class="set"><label>Ver las guardias de<select id="svs"><option value="">Todas las personas</option></select></label></div>
+ </div></header>
+ <div class="band"><div class="wrap">
+  <div class="cal" id="scal"></div>
+  <p class="small">Toca un día para ver el detalle. Es una vista de solo lectura.</p>
+  <h2 style="margin-top:28px">Por persona</h2>
+  <div class="scroll"><table class="plist" id="svp"></table></div>
+ </div></div>
+</section>
 <header class="band">
  <div class="wrap">
   <h1>Cuadrante de guardias</h1>
@@ -134,14 +180,16 @@ ol li{margin-bottom:8px}
 <section class="band" style="padding-top:0">
  <div class="wrap">
   <h2>Calendario</h2>
-  <p class="small">Pasa el ratón o toca un nombre del cuadrante para ver solo sus guardias.</p>
+  <p class="small calhint" id="calhint"></p>
   <div class="cal" id="cal"></div>
   <div class="row">
    <button class="btn" id="cpd" type="button"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copiar por días</button>
    <button class="btn ghost" id="cpp" type="button">Copiar por persona</button>
+   <button class="btn ghost" id="share" type="button"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Compartir calendario</button>
    <span id="msg"></span>
   </div>
   <textarea id="fallback" hidden readonly></textarea>
+  <input id="shareurl" readonly hidden aria-label="Enlace para compartir">
  </div>
 </section>
 
@@ -183,6 +231,8 @@ ol li{margin-bottom:8px}
  </div>
 </section>
 
+<dialog id="dlg"><div class="dlg-in"><button type="button" class="x" id="dlgx" aria-label="Cerrar">×</button><div id="dlgc"></div></div></dialog>
+
 <script>
 {
 const $=q=>document.querySelector(q);
@@ -210,7 +260,8 @@ function parseDays(n,t,y,m){
  return d;
 }
 
-let st=null,sol=null,seed=7,hist=[],fresh=false;
+let st=null,sol=null,seed=7,hist=[],fresh=false,focusI=null,editing=null,dlgCtx=null,shareCtx=null;
+const PEN='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';
 try{st=JSON.parse(localStorage.getItem('guardias-v2')||localStorage.getItem('guardias-v1'))}catch(e){}
 if(!st||!Array.isArray(st.docs)){fresh=true;st={y:2026,m:11,per:1,gap:4,fx:[],fr:[],docs:[]};
  SAMPLE.forEach(([n,t])=>{const d=parseDays(n,t,2027,0);if(DEC_OFF[n])d.off.push(...parseDays(n,DEC_OFF[n],2026,11).off);st.docs.push(d)})}
@@ -331,7 +382,7 @@ function render(){
  const head='<thead><tr><th class="who">Persona</th>'+days.map((x,d)=>'<th class="'+(x.fest?'f':'')+'"><button type="button" class="dh" data-h="'+d+'"'+(x.we?' disabled':'')+' title="'+(x.we?'Fin de semana':'Marcar o quitar festivo')+'">'+WD[x.wd]+'<b>'+x.d+'</b></button></th>').join('')+'<th class="n">Total</th><th class="n">Fest.</th><th class="n">Sep.</th>'+(hasH?'<th class="n acc" title="Guardias / festivos sumando los meses guardados y este">Acumulado</th>':'')+'</tr></thead>';
  const body=st.docs.map((dc,i)=>{
   const off=new Set(dc.off),want=new Set(dc.want),g=new Set(S.per[i].l),p=S.per[i],a=B.acc[dc.n]||{g:0,f:0},df=B.def[dc.n];
-  return '<tr data-i="'+i+'"><td class="who"><button type="button" class="del" data-del="'+i+'" aria-label="Quitar a '+esc(dc.n)+'">×</button><input data-n="'+i+'" value="'+esc(dc.n)+'" aria-label="Nombre"></td>'+days.map((x,d)=>{
+  return '<tr data-i="'+i+'"'+(focusI===i?' class="sel"':'')+'><td class="who"><button type="button" class="del" data-del="'+i+'" aria-label="Quitar a '+esc(dc.n)+'">×</button>'+(editing===i?'<input data-n="'+i+'" value="'+esc(dc.n)+'" aria-label="Nombre">':'<button type="button" class="nm" data-nm="'+i+'" title="Ver sus guardias en el calendario">'+esc(dc.n)+'</button><button type="button" class="ed" data-ed="'+i+'" aria-label="Editar el nombre de '+esc(dc.n)+'" title="Editar nombre">'+PEN+'</button>')+'</td>'+days.map((x,d)=>{
    let c='',t='';if(g.has(d)){c=want.has(x.iso)?'w':'g';t='G';if(g.has(d-1)||[...g].some(o=>o!==d&&Math.abs(o-d)<G&&!linked(o,d)))c+=' bad';if(sol.pairTo[d]>=0||sol.pairTo.includes(d))c+=' pr'}
    else if(off.has(x.iso)){c='o';t='×'}else if(g.has(d-1)){c='s';t='S'}
    return '<td'+(x.fest?' class="f"':'')+'><button type="button" class="cell '+c+'" data-c="'+i+','+d+'" aria-label="'+esc(dc.n)+', día '+x.d+'">'+t+'</button></td>'}).join('')+
@@ -339,9 +390,9 @@ function render(){
    (hasH?'<td class="n acc">'+(a.g+p.n)+' / '+(a.f+p.f)+(df&&Math.abs(df.g)>=.5?'<small>'+(df.g>0?'compensa +'+Math.round(df.g):'hizo +'+Math.round(-df.g))+'</small>':'')+'</td>':'')+'</tr>'}).join('');
  const foot=S.empty.length?'<tr class="empty"><td class="who">Sin cubrir</td>'+days.map((x,d)=>'<td>'+(S.empty.includes(d)?'!':'')+'</td>').join('')+'<td></td><td></td><td></td>'+(hasH?'<td></td>':'')+'</tr>':'';
  $('#grid').innerHTML=head+'<tbody>'+body+foot+'</tbody>';
- const lead=days[0].wd;
- $('#cal').innerHTML=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(w=>'<div class="wd">'+w+'</div>').join('')+'<div></div>'.repeat(lead)+days.map((x,d)=>
-  '<div class="'+(x.fest?'f':'')+'"><span class="num">'+x.d+'</span>'+sol.A[d].map(i=>i<0?'<span class="chip no">Sin cubrir</span>':'<span class="chip" data-i="'+i+'">'+esc(short(st.docs[i].n))+'</span>').join('')+'</div>').join('');
+ drawCal($('#cal'),ctxMain(),focusI);
+ if(focusI!==null&&st.docs[focusI]){const l=S.per[focusI].l.map(d=>days[d].d);$('#calhint').innerHTML='Mostrando las guardias de <b>'+esc(st.docs[focusI].n)+'</b>: '+(l.length?'días '+l.join(', '):'ninguna este mes')+'.<button type="button" class="lnk" id="clearf">Ver todas</button>'}
+ else $('#calhint').textContent='Toca un nombre del cuadrante para ver solo sus guardias, o un día para ver el detalle.';
  const w=[];
  S.empty.forEach(d=>w.push('El día '+days[d].d+' no tiene a nadie disponible.'));
  S.per.forEach((p,i)=>{for(let k=1;k<p.l.length;k++){if(linked(p.l[k-1],p.l[k]))continue;const g=p.l[k]-p.l[k-1];if(g<G)w.push(st.docs[i].n+': guardias los días '+days[p.l[k-1]].d+' y '+days[p.l[k]].d+(g===1?', seguidas (las ha pedido).':', solo '+g+' días entre ellas.'))}});
@@ -353,6 +404,7 @@ function render(){
  $('#ra').disabled=$('#rb').disabled=$('#rfree').disabled=!st.rule.on;
  const ks=Object.keys(st.hist).sort().reverse();
  $('#hist').innerHTML=ks.length?ks.map(k=>{const[y,m]=k.split('-').map(Number),h=st.hist[k];return'<li><span><b>'+MES[m-1]+' '+y+'</b> · '+h.g.length+' guardias, '+h.people.length+' personas</span><button type="button" class="del" data-k="'+esc(k)+'" aria-label="Quitar '+MES[m-1]+' '+y+' del historial">×</button></li>'}).join(''):'<li class="small">Aún no hay meses guardados.</li>';
+ if(editing!==null){const inp=document.querySelector('[data-n="'+editing+'"]');if(inp){inp.focus();inp.select()}}
  $('#savem').textContent=st.hist[ymKey(st.y,st.m)]?'Volver a guardar este mes':'Guardar este mes';
 }
 
@@ -373,19 +425,28 @@ function change(fn,warm=true){snap();fn();build();run(warm)}
 $('#gap').innerHTML=[2,3,4,5,6,7,8,10,12].map(n=>'<option value="'+n+'">'+n+' días</option>').join('');
 $('#ra').innerHTML=$('#rb').innerHTML=WDL.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('');
 $('#grid').addEventListener('click',ev=>{
- const c=ev.target.closest('[data-c]'),h=ev.target.closest('[data-h]'),dl=ev.target.closest('[data-del]');
- if(c){const[i,d]=c.dataset.c.split(',').map(Number),dc=st.docs[i],x=days[d].iso;
+ const c=ev.target.closest('[data-c]'),h=ev.target.closest('[data-h]'),dl=ev.target.closest('[data-del]'),nm=ev.target.closest('[data-nm]'),ed=ev.target.closest('[data-ed]');
+ if(nm)setFocus(+nm.dataset.nm,true);
+ else if(ed){editing=+ed.dataset.ed;render()}
+ else if(c){const[i,d]=c.dataset.c.split(',').map(Number),dc=st.docs[i],x=days[d].iso;
   change(()=>{if(dc.want.includes(x))dc.want=dc.want.filter(v=>v!==x);else if(dc.off.includes(x)){dc.off=dc.off.filter(v=>v!==x);dc.want.push(x)}else dc.off.push(x)});
   const b=document.querySelector('[data-c="'+i+','+d+'"]');if(b)b.focus()}
  else if(h){const x=days[+h.dataset.h].iso,nat=NAT.includes(x.slice(5));
   change(()=>{if(days[+h.dataset.h].fest){if(nat)st.fr.push(x);st.fx=st.fx.filter(v=>v!==x)}else{st.fr=st.fr.filter(v=>v!==x);if(!nat)st.fx.push(x)}})}
- else if(dl){change(()=>st.docs.splice(+dl.dataset.del,1),false)}
+ else if(dl){focusI=null;editing=null;change(()=>st.docs.splice(+dl.dataset.del,1),false)}
 });
-$('#grid').addEventListener('change',ev=>{const i=ev.target.dataset.n;if(i!==undefined){snap();st.docs[+i].n=ev.target.value.trim()||'Sin nombre';save();render()}});
+function commitName(i,val){
+ if(editing!==i)return;editing=null;const o=st.docs[i].n,v=val.trim()||o;
+ if(v!==o){snap();st.docs[i].n=v;for(const k in st.hist){const h=st.hist[k];h.people=h.people.map(n=>n===o?v:n);h.g.forEach(x=>{if(x[1]===o)x[1]=v})}save()}
+ render()}
+$('#grid').addEventListener('focusout',ev=>{const i=ev.target.dataset.n;if(i!==undefined)commitName(+i,ev.target.value)});
+$('#grid').addEventListener('keydown',ev=>{const i=ev.target.dataset.n;if(i===undefined)return;if(ev.key==='Enter')ev.target.blur();else if(ev.key==='Escape'){editing=null;render()}});
 const hl=i=>{const c=$('#cal');c.classList.toggle('hl',i!==null);c.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x.dataset.i===String(i)))};
-$('#grid').addEventListener('mouseover',ev=>{const tr=ev.target.closest('tr[data-i]');hl(tr?+tr.dataset.i:null)});
-$('#grid').addEventListener('mouseleave',()=>hl(null));
-$('#grid').addEventListener('focusin',ev=>{const tr=ev.target.closest('tr[data-i]');if(tr)hl(+tr.dataset.i)});
+$('#grid').addEventListener('mouseover',ev=>{if(focusI!==null)return;const tr=ev.target.closest('tr[data-i]');hl(tr?+tr.dataset.i:null)});
+$('#grid').addEventListener('mouseleave',()=>hl(focusI));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setFocus(i,scroll){focusI=focusI===i?null:i;render();if(scroll&&focusI!==null)$('#calhint').closest('section').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})}
+$('#calhint').addEventListener('click',ev=>{if(ev.target.id==='clearf'){focusI=null;render()}});
 $('#mes').addEventListener('change',ev=>{const[y,m]=ev.target.value.split('-').map(Number);if(y&&m)change(()=>{st.y=y;st.m=m-1;sol=null},false)});
 $('#per').addEventListener('change',ev=>change(()=>{st.per=+ev.target.value;sol=null},false));
 $('#gap').addEventListener('change',ev=>change(()=>st.gap=+ev.target.value));
@@ -411,9 +472,76 @@ const copy=t=>{const m=$('#msg'),fb=$('#fallback');
 $('#cpd').addEventListener('click',()=>copy('Fecha\tDía\tFestivo\tGuardia\n'+days.map((x,d)=>pad(x.d)+'/'+pad(st.m+1)+'/'+st.y+'\t'+WDL[x.wd]+'\t'+(x.fest?'sí':'no')+'\t'+sol.A[d].map(i=>i<0?'SIN CUBRIR':st.docs[i].n).join(' / ')).join('\n')));
 $('#cpp').addEventListener('click',()=>{const S=stats();copy('Persona\tGuardias\tFestivos\tDías\n'+st.docs.map((dc,i)=>dc.n+'\t'+S.per[i].n+'\t'+S.per[i].f+'\t'+S.per[i].l.map(d=>days[d].d).join(', ')).join('\n'))});
 
-build();
-if(fresh){sol=solve(null);saveMonth();st.y=2027;st.m=0;build()}
-run(false);
+const ctxMain=()=>({y:st.y,m:st.m,days,A:sol.A,names:st.docs.map(d=>d.n),pairTo:sol.pairTo,docs:st.docs});
+function drawCal(el,c,fi){
+ el.innerHTML=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(w=>'<div class="wd">'+w+'</div>').join('')+'<div></div>'.repeat(c.days[0].wd)+c.days.map((x,d)=>
+  '<div class="day'+(x.fest?' f':'')+'" data-day="'+d+'" tabindex="0" role="button" aria-label="Ver el detalle del día '+x.d+'"><span class="num">'+x.d+'</span>'+c.A[d].map(i=>i<0?'<span class="chip no">Sin cubrir</span>':'<span class="chip'+(i===fi?' on':'')+'" data-i="'+i+'">'+esc(short(c.names[i]))+'</span>').join('')+'</div>').join('');
+ el.classList.toggle('hl',fi!==null&&fi!==undefined);
+}
+const dayName=(c,d)=>{const x=c.days[d];return WDL[x.wd]+' '+x.d};
+function openDay(c,d){
+ if(d<0||d>=c.days.length)return;dlgCtx=c;const x=c.days[d],nm=i=>esc(c.names[i]);
+ const from=c.pairTo.indexOf(d),to=c.pairTo[d];
+ const list=(t,a,empty)=>'<h4>'+t+'</h4>'+(a.length?'<ul>'+a.join('')+'</ul>':'<p class="none">'+empty+'</p>');
+ const g=c.A[d].map(i=>i<0?'<li class="bad">Sin cubrir: nadie disponible</li>':'<li><b>'+nm(i)+'</b><button type="button" class="lnk" data-f="'+i+'">Ver sus guardias</button>'+(to>=0?'<small>Hace también la del '+dayName(c,to)+' (regla del servicio).</small>':from>=0?'<small>Viene de la guardia del '+dayName(c,from)+' (regla del servicio).</small>':'')+'</li>');
+ const sal=d>0?c.A[d-1].filter(i=>i>=0).map(i=>'<li>'+nm(i)+'</li>'):[];
+ let h='<h3>'+esc(WDL[x.wd][0].toUpperCase()+WDL[x.wd].slice(1)+' '+x.d+' de '+MES[c.m]+' de '+c.y)+'</h3>'+(x.fest?'<span class="tag">Festivo</span>':'')+
+  list('De guardia',g,'Sin asignar')+list('Saliente, libra hoy',sal,d>0?'Nadie':'Depende del último día del mes anterior');
+ if(c.docs){h+=list('No puede',c.docs.map((dc,i)=>dc.off.includes(x.iso)?'<li>'+nm(i)+'</li>':'').filter(Boolean),'Nadie');
+  const w=c.docs.map((dc,i)=>dc.want.includes(x.iso)?'<li>'+nm(i)+'</li>':'').filter(Boolean);if(w.length)h+=list('Pidió guardia este día',w,'')}
+ h+='<div class="nav"><button type="button" class="btn ghost" data-go="'+(d-1)+'"'+(d?'':' disabled')+'>Día anterior</button><button type="button" class="btn ghost" data-go="'+(d+1)+'"'+(d<c.days.length-1?'':' disabled')+'>Día siguiente</button></div>';
+ $('#dlgc').innerHTML=h;const dl=$('#dlg');if(!dl.open)dl.showModal();
+}
+const dlg=$('#dlg');
+dlg.addEventListener('click',ev=>{if(ev.target===dlg){dlg.close();return}
+ const go=ev.target.closest('[data-go]'),f=ev.target.closest('[data-f]');
+ if(go)openDay(dlgCtx,+go.dataset.go);
+ else if(f){dlg.close();const i=+f.dataset.f;if(dlgCtx===shareCtx){$('#svs').value=i;drawShare()}else{focusI=null;setFocus(i,false)}}});
+$('#dlgx').addEventListener('click',()=>dlg.close());
+const dayEv=(el,ctx)=>{el.addEventListener('click',ev=>{const d=ev.target.closest('[data-day]');if(d)openDay(ctx(),+d.dataset.day)});
+ el.addEventListener('keydown',ev=>{const d=ev.target.closest('[data-day]');if(d&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();openDay(ctx(),+d.dataset.day)}})};
+dayEv($('#cal'),ctxMain);dayEv($('#scal'),()=>shareCtx);
+
+const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
+const BASE=/^https?:$/.test(location.protocol)&&!/claude/.test(location.host)?location.href.split('#')[0]:'https://jnozaleda.github.io/cuadrante-guardias/';
+$('#share').addEventListener('click',()=>{
+ const o={v:1,y:st.y,m:st.m,n:st.docs.map(d=>d.n),a:sol.A,f:days.map(x=>x.fest?1:0).join(''),p:sol.pairTo.map((t,d)=>t>=0?[d,t]:null).filter(Boolean)};
+ const url=BASE+'#ver='+b64e(JSON.stringify(o)),u=$('#shareurl'),m=$('#msg'),t='Guardias de '+MES[st.m]+' '+st.y;
+ u.hidden=false;u.value=url;
+ const copied=()=>{m.textContent='Enlace copiado. Solo muestra el calendario: no incluye quién no puede ni el historial.'};
+ const tryCopy=()=>{try{navigator.clipboard.writeText(url).then(copied,()=>{u.select();m.textContent='Copia el enlace de abajo.'})}catch(e){u.select();m.textContent='Copia el enlace de abajo.'}};
+ if(navigator.share&&matchMedia('(pointer:coarse)').matches)navigator.share({title:t,url}).catch(tryCopy);else tryCopy();
+});
+
+function drawShare(){
+ const c=shareCtx,v=$('#svs').value,fi=v===''?null:+v;drawCal($('#scal'),c,fi);
+ const per=c.names.map(()=>[]);c.A.forEach((a,d)=>a.forEach(i=>{if(i>=0&&per[i])per[i].push(d)}));
+ const ord=c.names.map((n,i)=>i).sort((a,b)=>c.names[a].localeCompare(c.names[b],'es'));
+ $('#svp').innerHTML='<tr><th>Persona</th><th>Guardias</th><th>Días</th></tr>'+ord.map(i=>'<tr'+(i===fi?' class="on"':'')+'><td>'+esc(c.names[i])+'</td><td>'+per[i].length+'</td><td>'+per[i].map(d=>WD[c.days[d].wd]+' '+c.days[d].d).join(', ')+'</td></tr>').join('');
+}
+function startShare(){
+ const hv=location.hash.match(/^#ver=([\w-]+)/);if(!hv)return false;
+ let o;try{o=JSON.parse(b64d(hv[1]))}catch(e){return false}
+ if(!o||!Array.isArray(o.n)||!Array.isArray(o.a)||!(o.m>=0&&o.m<12)||!(o.y>1900))return false;
+ const dim=new Date(o.y,o.m+1,0).getDate();if(o.a.length!==dim)return false;
+ const names=o.n.map(String),dd=[];
+ for(let d=1;d<=dim;d++){const i=iso(o.y,o.m,d),wd=wdOf(i);dd.push({d,iso:i,wd,we:wd>4,fest:String(o.f||'')[d-1]==='1'})}
+ const pairTo=Array(dim).fill(-1);(o.p||[]).forEach(x=>{if(Array.isArray(x)&&x[0]>=0&&x[0]<dim)pairTo[x[0]]=+x[1]});
+ const A=o.a.map(a=>(Array.isArray(a)?a:[]).map(i=>Number.isInteger(i)&&i>=0&&i<names.length?i:-1));
+ shareCtx={y:o.y,m:o.m,days:dd,A,names,pairTo};
+ document.body.classList.add('share');$('#sv').hidden=false;
+ const t='Guardias de '+MES[o.m]+' '+o.y;document.title=t;$('#svt').textContent=t;
+ $('#svl').textContent=names.length+' personas, '+A.reduce((s,a)=>s+a.filter(i=>i>=0).length,0)+' guardias de 24 horas. Los días en rojo son sábados, domingos y festivos.';
+ $('#svs').innerHTML='<option value="">Todas las personas</option>'+names.map((n,i)=>[n,i]).sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([n,i])=>'<option value="'+i+'">'+esc(n)+'</option>').join('');
+ $('#svs').addEventListener('change',drawShare);drawShare();return true;
+}
+window.addEventListener('hashchange',()=>location.reload());
+if(!startShare()){
+ build();
+ if(fresh){sol=solve(null);saveMonth();st.y=2027;st.m=0;build()}
+ run(false);
+}
 }
 </script>
 </body>
