@@ -74,12 +74,21 @@ tr.empty td{color:var(--red);font-weight:600;border-bottom:0;padding-top:4px}
 .bar.bad{background:var(--red)}
 .bar svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .bar b{white-space:nowrap}
-.bar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.95}
+.bar>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.95}
+.bar .s{display:none}
+.bar button{display:inline-flex;align-items:center;gap:6px}
+.bar button svg{width:18px;height:18px}
+.bar .sv{margin-left:auto}
+.bar .sv.new,.bar .sv.changed{background:#fff;color:#10201f;border-color:#fff}
+.bar .sv.new:hover,.bar .sv.changed:hover{background:#e8f1ef}
+.bar .sv.changed{box-shadow:0 0 0 3px #ffd24a}
+.bar .sv.saved{border-color:#ffffff70;cursor:default}
+.bar .sv.warnb{background:#fff;color:var(--red);border-color:#fff}
 .bar button{flex:none;height:36px;padding:0 12px;border-radius:6px;border:1px solid #ffffffb0;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .bar button:hover{background:#ffffff26}
 .bar:empty{display:none}
 html{scroll-padding-top:64px}
-@media(max-width:600px){.bar span{display:none}.bar b{flex:1;white-space:normal}}
+@media(max-width:600px){.bar>span{display:none}.bar b{flex:1;white-space:normal;line-height:1.25}.bar .l{display:none}.bar .s{display:inline}.bar button{padding:0 10px}}
 .status{margin-top:20px;border-radius:10px;background:var(--bg);color:var(--ink);padding:16px 18px;border:3px solid var(--red)}
 .status.ok{border-color:#ffffff;background:#ffffff1f;color:#fff;padding:12px 16px}
 .status.soft{border-color:#e0a100}
@@ -238,6 +247,7 @@ body.share>*:not(#sv):not(dialog):not(script){display:none}
   <h2>Reglas del servicio</h2>
   <label class="chk"><input type="checkbox" id="ron">Si hace guardia el <select id="ra" aria-label="Día de la primera guardia"></select> también hace la del <select id="rb" aria-label="Día de la segunda guardia"></select> siguiente</label>
   <label class="chk"><input type="checkbox" id="rfree">Después de la segunda guardia no tiene más hasta el lunes (fin de semana largo)</label>
+  <label class="chk"><input type="checkbox" id="rstable">Que se repitan las mismas parejas de guardia <span class="small" id="rstableh"></span></label>
   <p class="small">Con sábado y miércoles: el jueves es saliente y viernes, sábado y domingo quedan libres. Las dos guardias van siempre juntas y entre ellas no se aplica el mínimo de días.</p>
  </div>
  <div>
@@ -265,6 +275,7 @@ body.share>*:not(#sv):not(dialog):not(script){display:none}
    <li><b>Reglas del servicio.</b> Si está activada, la pareja de guardias (por ejemplo sábado y miércoles) va siempre a la misma persona, con el fin de semana libre después.</li>
    <li><b>Separación mínima.</b> Entre dos guardias de la misma persona deja al menos los días que elijas. Si no es posible, lo avisa en rojo.</li>
    <li><b>Reparto justo en el tiempo.</b> Iguala guardias y festivos (sábados, domingos y festivos marcados) contando los meses guardados: quien hizo menos antes, hace más ahora.</li>
+   <li><b>Parejas estables.</b> Con 2 o más personas por guardia, intenta que coincidan siempre las mismas parejas.</li>
    <li><b>Lo más separadas posible.</b> Con lo anterior cumplido, aleja las guardias de cada persona todo lo que puede.</li>
   </ol>
   <p class="small">Prueba decenas de miles de combinaciones en tu navegador y se queda con la mejor. «Otra propuesta» busca un reparto distinto igual de justo. Nada sale de este dispositivo.</p>
@@ -290,7 +301,7 @@ const short=n=>{const p=n.trim().split(/\s+/);return p.length>1?p[0]+' '+p[1][0]
 
 const SAMPLE=[['Ana Ruiz','1-5'],['Carlos Martín','15-17'],['Elena Soto','8 9'],['Javier Gil','23 24'],['Marta Vidal','12-14'],['Pablo Herrero','1-3'],['Sara Molina','27'],['David Cano','18-22'],['Irene Lozano','30 31'],['Raúl Ortega','5-7'],['Beatriz Navas','10'],['Tomás Calvo','+20'],['Nuria Peña','2 3 25'],['Óscar Fuentes','']];
 const DEC_OFF={'Elena Soto':'14-31','Carlos Martín':'1-7'};
-const DEF_RULE={on:true,a:5,b:2,free:true};
+const DEF_RULE={on:true,a:5,b:2,free:true,stable:true};
 function parseDays(n,t,y,m){
  const dim=new Date(y,m+1,0).getDate(),d={n,off:[],want:[]};
  for(const tok of t.split(/[\s,;]+/)){
@@ -305,7 +316,7 @@ const PEN='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>
 try{st=JSON.parse(localStorage.getItem('guardias-v2')||localStorage.getItem('guardias-v1'))}catch(e){}
 if(!st||!Array.isArray(st.docs)){fresh=true;st={y:2026,m:11,per:1,gap:4,fx:[],fr:[],docs:[]};
  SAMPLE.forEach(([n,t])=>{const d=parseDays(n,t,2027,0);if(DEC_OFF[n])d.off.push(...parseDays(n,DEC_OFF[n],2026,11).off);st.docs.push(d)})}
-st.rule=st.rule||{...DEF_RULE};st.hist=st.hist||{};
+st.rule=st.rule||{...DEF_RULE};if(st.rule.stable===undefined)st.rule.stable=true;st.hist=st.hist||{};
 const save=()=>{try{localStorage.setItem('guardias-v2',JSON.stringify(st))}catch(e){}};
 const snap=()=>{hist.push(JSON.stringify(st));if(hist.length>60)hist.shift()};
 const isFest=i=>wdOf(i)>4||((NAT.includes(i.slice(5))||st.fx.includes(i))&&!st.fr.includes(i));
@@ -370,7 +381,7 @@ function solve(prev){
  const want=[];docs.forEach((dc,i)=>dc.want.forEach(w=>{const d=days.findIndex(x=>x.iso===w);if(d>=0)want.push([i,d])}));
  C.want.forEach(x=>want.push(x));
  for(const[i,d]of want){const u=uOf[d].map(j=>units[j]).find(u=>u.v<0);if(u&&!u.ds.some(x=>A[x].includes(i))){set(u,i);u.lk=true}}
- const fdN=days.filter(x=>x.fest).length;
+ const fdN=days.filter(x=>x.fest).length,stable=R.stable&&P>1;
  const tg=targets(D*P,docs.map(d=>B.def[d.n]?B.def[d.n].g:0)),ft=targets(fdN*P,docs.map(d=>B.def[d.n]?B.def[d.n].f:0)),ideal=N/P;
  if(prev&&prev.A.length===D&&prev.A[0].length===P)for(const u of units)if(!u.lk){const i=prev.A[u.ds[0]][u.k];
   if(i>=0&&i<N&&u.ds.every(d=>prev.A[d][u.k]===i)&&okU(i,u))set(u,i)}
@@ -380,12 +391,14 @@ function solve(prev){
  const order=units.filter(u=>u.v<0).sort((a,b)=>(b.ds.length-a.ds.length)||(fOf(b)-fOf(a))||(avc(a.ds[0])-avc(b.ds[0])));
  for(const u of order){let bi=-1,bs=Infinity;const f=fOf(u),n=u.ds.length;
   for(let i=0;i<N;i++){if(!okU(i,u))continue;let md=Infinity;for(const p of pos[i])for(const d of u.ds)md=Math.min(md,Math.abs(p-d));
-   const sc=4*(cnt[i]+n-tg[i])+(f?8*(fc[i]+f-ft[i]):0)+(md<G?50:Math.max(0,ideal-md)*.5)+r()*.3;if(sc<bs){bs=sc;bi=i}}
+   const pb=stable?u.ds.reduce((z,d)=>z+A[d].filter(j=>j>=0&&j!==i&&pos[i].some(p=>A[p].includes(j))).length,0):0;
+   const sc=-6*pb+4*(cnt[i]+n-tg[i])+(f?8*(fc[i]+f-ft[i]):0)+(md<G?50:Math.max(0,ideal-md)*.5)+r()*.3;if(sc<bs){bs=sc;bi=i}}
   if(bi>=0){set(u,bi);cnt[bi]+=n;fc[bi]+=f;pos[bi].push(...u.ds)}}
  const cost=()=>{let c=0;const ds=docs.map(()=>[]);
   for(let d=0;d<D;d++)for(const i of A[d]){if(i<0)c+=5000;else ds[i].push(d)}
   ds.forEach((l,i)=>{const n=l.length;let f=0;for(const d of l)if(days[d].fest)f++;c+=10*(n-tg[i])**2+25*(f-ft[i])**2;
    for(let k=1;k<n;k++){if(pairTo[l[k-1]]===l[k])continue;const g=l[k]-l[k-1];if(g<G)c+=400*(G-g);if(g<ideal)c+=1.5*(ideal-g)**2}});
+  if(stable){const seen=new Set();for(let d=0;d<D;d++){const a=A[d];for(let x=0;x<P;x++)for(let y=x+1;y<P;y++)if(a[x]>=0&&a[y]>=0)seen.add(Math.min(a[x],a[y])*N+Math.max(a[x],a[y]))}c+=40*seen.size}
   return c};
  const fr=units.filter(u=>!u.lk);
  let cur=cost(),best=cur,bA=A.map(a=>a.slice());const IT=40000,T0=prev?2:8;
@@ -417,7 +430,7 @@ function render(){
  const S=stats(),G=st.gap,N=S.N,B=sol.B,hasH=Object.keys(st.hist).some(k=>k<ymKey(st.y,st.m));
  const mg=Math.min(...S.per.map(p=>p.mg));
  $('#resumen').textContent=MES[st.m][0].toUpperCase()+MES[st.m].slice(1)+' '+st.y+': '+days.length*st.per+' guardias entre '+N+' personas';
- $('#figs').innerHTML=[[range(S.per.map(p=>p.n)),'guardias por persona'],[range(S.per.map(p=>p.f)),'festivos por persona ('+days.filter(x=>x.fest).length+' en el mes)'],[isFinite(mg)?mg+' días':'–','separación más corta'],[S.empty.length,S.empty.length===1?'guardia sin cubrir':'guardias sin cubrir',S.empty.length>0]]
+ $('#figs').innerHTML=[[range(S.per.map(p=>p.n)),'guardias por persona'],[range(S.per.map(p=>p.f)),'festivos por persona ('+days.filter(x=>x.fest).length+' en el mes)'],[isFinite(mg)?mg+' días':'–','separación más corta'],[S.empty.length,S.empty.length===1?'guardia sin cubrir':'guardias sin cubrir',S.empty.length>0]].concat(st.per>1?[[pairCount(),'parejas distintas en el mes']]:[])
   .map(([b,s,al])=>'<div'+(al?' class="alert"':'')+'><b>'+esc(b)+'</b><span>'+esc(s)+'</span></div>').join('');
  const head='<thead><tr><th class="who">Persona</th>'+days.map((x,d)=>'<th class="'+(x.fest?'f':'')+'"><button type="button" class="dh" data-h="'+d+'"'+(x.we?' disabled':'')+' title="'+(x.we?'Fin de semana':'Marcar o quitar festivo')+'">'+WD[x.wd]+'<b>'+x.d+'</b></button></th>').join('')+'<th class="n">Total</th><th class="n">Fest.</th><th class="n">Sep.</th>'+(hasH?'<th class="n acc" title="Guardias / festivos sumando los meses guardados y este">Acumulado</th>':'')+'</tr></thead>';
  const body=st.docs.map((dc,i)=>{
@@ -437,7 +450,7 @@ function render(){
  const OK='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>',KO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/></svg>';
  const li=x=>'<li><b class="k '+(x.h?'h">No se cumple':'s">Aviso')+'</b><span>'+esc(x.t)+'</span>'+(x.d!==undefined?'<button type="button" class="lnk" data-od="'+x.d+'">Ver día '+days[x.d].d+'</button>':x.p!==undefined?'<button type="button" class="lnk" data-op="'+x.p+'">Ver a '+esc(short(st.docs[x.p].n))+'</button>':'')+'</li>';
  const lst=a=>'<ul>'+a.slice(0,5).map(li).join('')+'</ul>'+(a.length>5?'<details><summary>Ver '+(a.length-5)+' más</summary><ul>'+a.slice(5).map(li).join('')+'</ul></details>':'');
- lastHard=hard.length;armed=null;
+ lastHard=hard.length;
  const stEl=$('#status');
  if(!N){stEl.className='status soft';stEl.innerHTML='<h3>'+KO+'Añade personas para repartir las guardias</h3>'}
  else if(hard.length){stEl.className='status bad';stEl.innerHTML='<h3>'+KO+'Cuadrante no viable: '+hard.length+(hard.length===1?' problema':' problemas')+'</h3><p>Con estas restricciones no se cumplen todas las reglas. Corrige lo que sale abajo (por ejemplo, quita algún «no puede» o alguna guardia pedida) antes de publicarlo.</p>'+lst(hard.concat(soft))}
@@ -445,9 +458,13 @@ function render(){
  else{stEl.className='status ok';stEl.innerHTML='<h3>'+OK+'Cuadrante viable: cumple todas las reglas</h3><p>Todos los días cubiertos, con saliente, separación mínima'+(st.rule.on?', regla del servicio':'')+' y reparto igual.</p>'}
  const bar=$('#bar');
  if(!N){bar.className='bar soft';bar.innerHTML=KO+'<b>Añade personas para repartir</b>'}
- else if(hard.length){bar.className='bar bad';bar.innerHTML=KO+'<b>No viable: '+hard.length+(hard.length===1?' problema':' problemas')+'</b><span>'+esc(hard[0].t)+'</span><button type="button" data-top="1">Ver qué falla</button>'}
+ else if(hard.length){bar.className='bar bad';bar.innerHTML=KO+'<b>No viable: '+hard.length+(hard.length===1?' problema':' problemas')+'</b><span>'+esc(hard[0].t)+'</span><button type="button" data-top="1"><span class="l">Ver qué falla</span><span class="s">Ver</span></button>'}
  else if(soft.length){bar.className='bar soft';bar.innerHTML=OK+'<b>Viable, con '+soft.length+(soft.length===1?' aviso':' avisos')+'</b><span>'+esc(soft[0].t)+'</span><button type="button" data-top="1">Ver</button>'}
  else{bar.className='bar ok';bar.innerHTML=OK+'<b>Viable</b><span>Cumple todas las reglas y todos los días tienen guardia.</span>'}
+ {const ss=saveState(),M=MES[st.m][0].toUpperCase()+MES[st.m].slice(1),SV='<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg>',CK='<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+  const [ic,l,sh]=armed==='save'?[SV,'¿Guardar aunque no es viable?','¿Guardar igual?']:ss==='saved'?[CK,M+' guardado','Guardado']:ss==='changed'?[SV,'Actualizar lo guardado','Actualizar']:[SV,'Guardar '+M,'Guardar'];
+  if(N)bar.insertAdjacentHTML('beforeend','<button type="button" class="sv '+(armed==='save'?'warnb':ss)+'" data-save="1" title="'+(ss==='changed'?'Hay cambios desde la última vez que guardaste este mes':ss==='saved'?'Guardado en el historial; se usa para compensar el mes siguiente':'Guarda el mes en el historial para compensar el siguiente')+'">'+ic+'<span class="l">'+l+'</span><span class="s">'+sh+'</span></button>');
+  $('#savem').innerHTML=SV+(ss==='saved'?M+' guardado':ss==='changed'?'Actualizar lo guardado':'Guardar '+M);}
  const wEl=$('#warn');wEl.className='warn'+(hard.length?'':' soft');
  wEl.innerHTML=hard.length?'<b>No viable: '+hard.length+(hard.length===1?' problema.':' problemas.')+'</b><button type="button" class="lnk" data-top="1">Ver qué falla</button>':soft.length?'<b>Viable, con '+soft.length+(soft.length===1?' aviso.':' avisos.')+'</b><button type="button" class="lnk" data-top="1">Ver avisos</button>':'';
  const badP=new Set(hard.filter(x=>x.p!==undefined).map(x=>x.p)),badD=new Set(hard.filter(x=>x.d!==undefined).map(x=>x.d));
@@ -456,12 +473,11 @@ function render(){
  badD.forEach(d=>{const c=document.querySelector('#cal [data-day="'+d+'"]');if(c)c.classList.add('bad')});
  if(document.activeElement!==$('#txt'))$('#txt').value=toText();
  $('#mes').value=st.y+'-'+pad(st.m+1);$('#per').value=st.per;$('#gap').value=st.gap;$('#undo').disabled=!hist.length;
- $('#ron').checked=st.rule.on;$('#ra').value=st.rule.a;$('#rb').value=st.rule.b;$('#rfree').checked=st.rule.free;
+ $('#ron').checked=st.rule.on;$('#ra').value=st.rule.a;$('#rb').value=st.rule.b;$('#rfree').checked=st.rule.free;$('#rstable').checked=st.rule.stable;$('#rstableh').textContent=st.per>1?'':'(solo cuenta con 2 o más personas por guardia)';
  $('#ra').disabled=$('#rb').disabled=$('#rfree').disabled=!st.rule.on;
  const ks=Object.keys(st.hist).sort().reverse();
  $('#hist').innerHTML=ks.length?ks.map(k=>{const[y,m]=k.split('-').map(Number),h=st.hist[k];return'<li><span><b>'+MES[m-1]+' '+y+'</b> · '+h.g.length+' guardias, '+h.people.length+' personas</span><button type="button" class="del" data-k="'+esc(k)+'" aria-label="Quitar '+MES[m-1]+' '+y+' del historial">×</button></li>'}).join(''):'<li class="small">Aún no hay meses guardados.</li>';
  if(editing!==null){const inp=document.querySelector('[data-n="'+editing+'"]');if(inp){inp.focus();inp.select()}}
- $('#savem').textContent=st.hist[ymKey(st.y,st.m)]?'Volver a guardar este mes':'Guardar este mes';
 }
 
 function issues(S){
@@ -478,20 +494,25 @@ function issues(S){
   else if(!fair(p.f,sol.ft[i]))out.push({h:0,p:i,t:nm(i)+' hace '+p.f+' festivos y le tocarían '+justo(sol.ft[i])+'.'})});
  return out;
 }
-document.addEventListener('click',ev=>{const od=ev.target.closest('[data-od]'),op=ev.target.closest('[data-op]'),tp=ev.target.closest('[data-top]');
+document.addEventListener('click',ev=>{const sv=ev.target.closest('[data-save]');if(sv){doSave();return}
+ const od=ev.target.closest('[data-od]'),op=ev.target.closest('[data-op]'),tp=ev.target.closest('[data-top]');
  if(od)openDay(ctxMain(),+od.dataset.od);else if(op){focusI=null;setFocus(+op.dataset.op,true)}else if(tp)$('#status').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})});
 function toText(){
  const day=s=>+s.slice(8),pre=ymKey(st.y,st.m);
  const rg=a=>{const v=a.filter(s=>s.startsWith(pre)).map(day).sort((x,y)=>x-y),o=[];for(let k=0;k<v.length;){let j=k;while(j+1<v.length&&v[j+1]===v[j]+1)j++;o.push(j>k?v[k]+'-'+v[j]:''+v[k]);k=j+1}return o};
  return st.docs.map(dc=>dc.n+': '+rg(dc.off).concat(rg(dc.want).map(x=>'+'+x)).join(', ')).join('\n');
 }
+function pairCount(){const seen=new Set();sol.A.forEach(a=>{for(let x=0;x<a.length;x++)for(let y=x+1;y<a.length;y++)if(a[x]>=0&&a[y]>=0)seen.add(Math.min(a[x],a[y])+'-'+Math.max(a[x],a[y]))});return seen.size}
+function curG(){const g=[];sol.A.forEach((a,d)=>a.forEach(i=>{if(i>=0)g.push([days[d].iso,st.docs[i].n,days[d].fest?1:0])}));return g}
+function saveState(){const h=st.hist[ymKey(st.y,st.m)];if(!h)return'new';return JSON.stringify(h.g)===JSON.stringify(curG())&&JSON.stringify(h.people)===JSON.stringify(st.docs.map(d=>d.n))?'saved':'changed'}
+function doSave(){if(lastHard&&armed!=='save'){armed='save';render();return}armed=null;snap();saveMonth();save();render();$('#hmsg').textContent='Guardado '+MES[st.m]+' '+st.y+'. Pasa al mes siguiente para planificarlo.'}
 function saveMonth(){
  const h={people:st.docs.map(d=>d.n),g:[]};
  sol.A.forEach((a,d)=>a.forEach(i=>{if(i>=0)h.g.push([days[d].iso,st.docs[i].n,days[d].fest?1:0])}));
  st.hist[ymKey(st.y,st.m)]=h;
 }
 
-function run(warm){sol=solve(warm?sol:null);save();render()}
+function run(warm){armed=null;sol=solve(warm?sol:null);save();render()}
 function change(fn,warm=true){snap();fn();build();run(warm)}
 
 $('#gap').innerHTML=[2,3,4,5,6,7,8,10,12].map(n=>'<option value="'+n+'">'+n+' días</option>').join('');
@@ -522,9 +543,9 @@ $('#calhint').addEventListener('click',ev=>{if(ev.target.id==='clearf'){focusI=n
 $('#mes').addEventListener('change',ev=>{const[y,m]=ev.target.value.split('-').map(Number);if(y&&m)change(()=>{st.y=y;st.m=m-1;sol=null},false)});
 $('#per').addEventListener('change',ev=>change(()=>{st.per=+ev.target.value;sol=null},false));
 $('#gap').addEventListener('change',ev=>change(()=>st.gap=+ev.target.value));
-const setRule=()=>change(()=>{st.rule={on:$('#ron').checked,a:+$('#ra').value,b:+$('#rb').value,free:$('#rfree').checked}},false);
-['#ron','#ra','#rb','#rfree'].forEach(q=>$(q).addEventListener('change',setRule));
-$('#savem').addEventListener('click',()=>{snap();saveMonth();save();render();$('#hmsg').textContent='Guardado '+MES[st.m]+' '+st.y+'. Pasa al mes siguiente para planificarlo.'});
+const setRule=()=>change(()=>{st.rule={on:$('#ron').checked,a:+$('#ra').value,b:+$('#rb').value,free:$('#rfree').checked,stable:$('#rstable').checked}},false);
+['#ron','#ra','#rb','#rfree','#rstable'].forEach(q=>$(q).addEventListener('change',setRule));
+$('#savem').addEventListener('click',doSave);
 $('#hist').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(b)change(()=>{delete st.hist[b.dataset.k]},true)});
 $('#otra').addEventListener('click',()=>{seed=1+Math.floor(Math.random()*2e9);run(false)});
 $('#undo').addEventListener('click',()=>{if(!hist.length)return;st=JSON.parse(hist.pop());build();run(true)});
