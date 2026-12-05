@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cuadrante de guardias</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
@@ -18,7 +18,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow-x:clip}
-.band{padding-block:clamp(22px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
 header.band{background:var(--band);color:var(--bink)}
 h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
@@ -104,9 +104,15 @@ tr.sel .nm{color:var(--g);font-weight:800}
 .ed svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .ed:hover{color:var(--g);background:var(--panel)}
 .calhint .lnk{margin-left:8px}
-dialog{border:0;border-radius:10px;padding:0;width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 10px 40px #0005}
-dialog::backdrop{background:#0a1f1d99}
-.dlg-in{padding:22px 22px 18px;position:relative}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:88vh;border-radius:16px 16px 0 0;background:var(--bg);color:var(--ink);box-shadow:0 -8px 40px #0004;overflow:hidden;touch-action:pan-y}
+dialog[open]{animation:sheet-up .3s cubic-bezier(.2,.8,.2,1)}
+dialog[open]::backdrop{background:#0a1f1d80;animation:fade .3s}
+dialog.closing{transform:translateY(100%);transition:transform .22s ease-in}
+dialog.closing::backdrop{opacity:0;transition:opacity .22s}
+@keyframes sheet-up{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0;cursor:grab}
+.dlg-in{padding:10px 22px max(18px,env(safe-area-inset-bottom,0px));position:relative;overflow-y:auto;max-height:calc(88vh - 13px);overscroll-behavior:contain}
 .dlg-in h3{font-size:22px;font-weight:800;margin:0 44px 6px 0;line-height:1.2}
 .dlg-in h4{font-size:14px;margin:16px 0 2px;color:var(--mut);font-weight:600}
 .dlg-in ul{list-style:none;padding:0;margin:0}
@@ -114,7 +120,7 @@ dialog::backdrop{background:#0a1f1d99}
 .dlg-in li small{flex-basis:100%;color:var(--mut);font-size:13px}
 .dlg-in li.bad{color:var(--red);font-weight:600}
 .dlg-in .none{color:var(--mut);font-size:14px;margin:4px 0}
-.x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;color:var(--mut);font-size:26px;cursor:pointer;border-radius:6px}
+.x{position:absolute;top:0;right:8px;width:44px;height:44px;border:0;background:none;color:var(--mut);font-size:26px;cursor:pointer;border-radius:6px}
 .x:hover{background:var(--panel)}
 .tag{display:inline-block;background:var(--fest);color:var(--red);font-weight:600;font-size:13px;padding:2px 8px;border-radius:3px}
 .lnk{border:0;background:none;color:var(--g);font:inherit;font-weight:600;cursor:pointer;padding:4px 0;margin-left:auto;font-size:14px}
@@ -127,7 +133,7 @@ body.share>*:not(#sv):not(dialog):not(script){display:none}
 .plist th{font-size:13px;color:var(--mut);font-weight:600}
 .plist tr.on td{background:var(--gs);font-weight:600}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.cal>div{min-height:64px;padding:4px}.chip{font-size:12px;padding:1px 3px}}
-@media(prefers-reduced-motion:reduce){.chip{transition:none}}
+@media(prefers-reduced-motion:reduce){.chip{transition:none}dialog[open],dialog[open]::backdrop{animation:none}dialog.closing,dialog.closing::backdrop{transition:none}}
 </style>
 </head>
 <body>
@@ -231,7 +237,7 @@ body.share>*:not(#sv):not(dialog):not(script){display:none}
  </div>
 </section>
 
-<dialog id="dlg"><div class="dlg-in"><button type="button" class="x" id="dlgx" aria-label="Cerrar">×</button><div id="dlgc"></div></div></dialog>
+<dialog id="dlg" aria-label="Detalle del día"><div class="grab" aria-hidden="true"></div><div class="dlg-in"><button type="button" class="x" id="dlgx" aria-label="Cerrar">×</button><div id="dlgc"></div></div></dialog>
 
 <script>
 {
@@ -490,14 +496,20 @@ function openDay(c,d){
  if(c.docs){h+=list('No puede',c.docs.map((dc,i)=>dc.off.includes(x.iso)?'<li>'+nm(i)+'</li>':'').filter(Boolean),'Nadie');
   const w=c.docs.map((dc,i)=>dc.want.includes(x.iso)?'<li>'+nm(i)+'</li>':'').filter(Boolean);if(w.length)h+=list('Pidió guardia este día',w,'')}
  h+='<div class="nav"><button type="button" class="btn ghost" data-go="'+(d-1)+'"'+(d?'':' disabled')+'>Día anterior</button><button type="button" class="btn ghost" data-go="'+(d+1)+'"'+(d<c.days.length-1?'':' disabled')+'>Día siguiente</button></div>';
- $('#dlgc').innerHTML=h;const dl=$('#dlg');if(!dl.open)dl.showModal();
+ $('#dlgc').innerHTML=h;const dl=$('#dlg');dl.querySelector('.dlg-in').scrollTop=0;if(!dl.open)dl.showModal();
 }
-const dlg=$('#dlg');
-dlg.addEventListener('click',ev=>{if(ev.target===dlg){dlg.close();return}
+const dlg=$('#dlg'),dlgIn=dlg.querySelector('.dlg-in');
+function closeSheet(){if(!dlg.open||dlg.classList.contains('closing'))return;dlg.style.transform='';dlg.classList.add('closing');setTimeout(()=>{dlg.close();dlg.classList.remove('closing')},reduce?0:220)}
+dlg.addEventListener('cancel',ev=>{ev.preventDefault();closeSheet()});
+let y0=null,dy=0;
+dlg.addEventListener('touchstart',ev=>{y0=dlgIn.scrollTop<=0||ev.target.closest('.grab')?ev.touches[0].clientY:null;dy=0;dlg.style.transition='none'},{passive:true});
+dlg.addEventListener('touchmove',ev=>{if(y0===null)return;dy=Math.max(0,ev.touches[0].clientY-y0);if(dy>0)dlg.style.transform='translateY('+dy+'px)'},{passive:true});
+dlg.addEventListener('touchend',()=>{if(y0===null)return;y0=null;dlg.style.transition='';if(dy>90)closeSheet();else{dlg.style.transition='transform .2s';dlg.style.transform='';setTimeout(()=>dlg.style.transition='',200)}});
+dlg.addEventListener('click',ev=>{if(ev.target===dlg){closeSheet();return}
  const go=ev.target.closest('[data-go]'),f=ev.target.closest('[data-f]');
  if(go)openDay(dlgCtx,+go.dataset.go);
- else if(f){dlg.close();const i=+f.dataset.f;if(dlgCtx===shareCtx){$('#svs').value=i;drawShare()}else{focusI=null;setFocus(i,false)}}});
-$('#dlgx').addEventListener('click',()=>dlg.close());
+ else if(f){closeSheet();const i=+f.dataset.f;if(dlgCtx===shareCtx){$('#svs').value=i;drawShare()}else{focusI=null;setFocus(i,false)}}});
+$('#dlgx').addEventListener('click',closeSheet);
 const dayEv=(el,ctx)=>{el.addEventListener('click',ev=>{const d=ev.target.closest('[data-day]');if(d)openDay(ctx(),+d.dataset.day)});
  el.addEventListener('keydown',ev=>{const d=ev.target.closest('[data-day]');if(d&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();openDay(ctx(),+d.dataset.day)}})};
 dayEv($('#cal'),ctxMain);dayEv($('#scal'),()=>shareCtx);
