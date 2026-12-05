@@ -78,10 +78,10 @@ tr.empty td{color:var(--red);font-weight:600;border-bottom:0;padding-top:4px}
 .bar .s{display:none}
 .bar button{display:inline-flex;align-items:center;gap:6px}
 .bar button svg{width:18px;height:18px}
-.bar .sv{margin-left:auto}
+.bar .sh{margin-left:auto}
+.bar .sh.warnb{background:#fff;color:var(--red);border-color:#fff}
 .bar .sv.new,.bar .sv.changed{background:#fff;color:#10201f;border-color:#fff}
 .bar .sv.new:hover,.bar .sv.changed:hover{background:#e8f1ef}
-.bar .sv.changed{box-shadow:0 0 0 3px #ffd24a}
 .bar .sv.saved{border-color:#ffffff70;cursor:default}
 .bar .sv.warnb{background:#fff;color:var(--red);border-color:#fff}
 .bar button{flex:none;height:36px;padding:0 12px;border-radius:6px;border:1px solid #ffffffb0;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
@@ -311,7 +311,7 @@ function parseDays(n,t,y,m){
  return d;
 }
 
-let st=null,sol=null,seed=7,hist=[],fresh=false,focusI=null,editing=null,lastHard=0,armed=null,dlgCtx=null,shareCtx=null;
+let st=null,sol=null,seed=7,hist=[],fresh=false,focusI=null,editing=null,lastHard=0,armed=null,flash='',dlgCtx=null,shareCtx=null;
 const PEN='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';
 try{st=JSON.parse(localStorage.getItem('guardias-v2')||localStorage.getItem('guardias-v1'))}catch(e){}
 if(!st||!Array.isArray(st.docs)){fresh=true;st={y:2026,m:11,per:1,gap:4,fx:[],fr:[],docs:[]};
@@ -463,6 +463,8 @@ function render(){
  else{bar.className='bar ok';bar.innerHTML=OK+'<b>Viable</b><span>Cumple todas las reglas y todos los días tienen guardia.</span>'}
  {const ss=saveState(),M=MES[st.m][0].toUpperCase()+MES[st.m].slice(1),SV='<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg>',CK='<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
   const [ic,l,sh]=armed==='save'?[SV,'¿Guardar aunque no es viable?','¿Guardar igual?']:ss==='saved'?[CK,M+' guardado','Guardado']:ss==='changed'?[SV,'Actualizar lo guardado','Actualizar']:[SV,'Guardar '+M,'Guardar'];
+  const SH='<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>';
+  if(N)bar.insertAdjacentHTML('beforeend','<button type="button" class="sh'+(armed==='share'?' warnb':'')+'" data-share="1" aria-label="Compartir calendario">'+(flash?CK:SH)+'<span class="l">'+(armed==='share'?'¿Compartir aunque no es viable?':flash||'Compartir')+'</span><span class="s">'+(armed==='share'?'¿Seguro?':flash?'Copiado':'')+'</span></button>');
   if(N)bar.insertAdjacentHTML('beforeend','<button type="button" class="sv '+(armed==='save'?'warnb':ss)+'" data-save="1" title="'+(ss==='changed'?'Hay cambios desde la última vez que guardaste este mes':ss==='saved'?'Guardado en el historial; se usa para compensar el mes siguiente':'Guarda el mes en el historial para compensar el siguiente')+'">'+ic+'<span class="l">'+l+'</span><span class="s">'+sh+'</span></button>');
   $('#savem').innerHTML=SV+(ss==='saved'?M+' guardado':ss==='changed'?'Actualizar lo guardado':'Guardar '+M);}
  const wEl=$('#warn');wEl.className='warn'+(hard.length?'':' soft');
@@ -495,6 +497,7 @@ function issues(S){
  return out;
 }
 document.addEventListener('click',ev=>{const sv=ev.target.closest('[data-save]');if(sv){doSave();return}
+ if(ev.target.closest('[data-share]')){doShare(true);return}
  const od=ev.target.closest('[data-od]'),op=ev.target.closest('[data-op]'),tp=ev.target.closest('[data-top]');
  if(od)openDay(ctxMain(),+od.dataset.od);else if(op){focusI=null;setFocus(+op.dataset.op,true)}else if(tp)$('#status').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})});
 function toText(){
@@ -605,14 +608,16 @@ const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/
 const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
 const BASE=/^https?:$/.test(location.protocol)&&!/claude/.test(location.host)?location.href.split('#')[0]:'https://jnozaleda.github.io/cuadrante-guardias/';
 const guard=id=>{if(!lastHard||armed===id){armed=null;return true}armed=id;$('#msg').textContent='Ojo: este cuadrante no es viable ('+lastHard+(lastHard===1?' problema':' problemas')+'). Pulsa otra vez si quieres '+(id==='share'?'compartirlo':'copiarlo')+' igualmente.';$('#msg').style.color='var(--red)';return false};
-$('#share').addEventListener('click',()=>{if(!guard('share'))return;$('#msg').style.color='';
+function doShare(fromBar){if(!guard('share')){if(fromBar)render();return}$('#msg').style.color='';if(fromBar)render();
  const o={v:1,y:st.y,m:st.m,n:st.docs.map(d=>d.n),a:sol.A,f:days.map(x=>x.fest?1:0).join(''),p:sol.pairTo.map((t,d)=>t>=0?[d,t]:null).filter(Boolean)};
  const url=BASE+'#ver='+b64e(JSON.stringify(o)),u=$('#shareurl'),m=$('#msg'),t='Guardias de '+MES[st.m]+' '+st.y;
  u.hidden=false;u.value=url;
- const copied=()=>{m.textContent='Enlace copiado. Solo muestra el calendario: no incluye quién no puede ni el historial.'};
- const tryCopy=()=>{try{navigator.clipboard.writeText(url).then(copied,()=>{u.select();m.textContent='Copia el enlace de abajo.'})}catch(e){u.select();m.textContent='Copia el enlace de abajo.'}};
+ const copied=()=>{m.textContent='Enlace copiado. Solo muestra el calendario: no incluye quién no puede ni el historial.';flash='Enlace copiado';render();setTimeout(()=>{flash='';render()},2500)};
+ const fail=()=>{u.select();m.textContent='Copia el enlace de abajo.';if(fromBar)u.scrollIntoView({block:'center'})};
+ const tryCopy=()=>{try{navigator.clipboard.writeText(url).then(copied,fail)}catch(e){fail()}};
  if(navigator.share&&matchMedia('(pointer:coarse)').matches)navigator.share({title:t,url}).catch(tryCopy);else tryCopy();
-});
+}
+$('#share').addEventListener('click',()=>doShare(false));
 
 function drawShare(){
  const c=shareCtx,v=$('#svs').value,fi=v===''?null:+v;drawCal($('#scal'),c,fi);
